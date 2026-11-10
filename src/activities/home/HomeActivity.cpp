@@ -59,7 +59,7 @@ void HomeActivity::buildScreen(UiScreen& screen) {
   const int padding = screen.device().hasTouch ? theme.listTouchRowPaddingY : theme.listRowPaddingY;
   props.rowHeight = static_cast<int16_t>(std::max<int>(
       theme.listMinRowHeight, screen.target().lineHeight(theme.bodyText.font) + 2 * std::max(0, padding)));
-  props.rowGap = theme.spaceLg;
+  props.rowGap = theme.spaceSm;
   if (screen.device().hasTouch) {
     props.rowHeight = static_cast<int16_t>(std::max<int>(
         props.rowHeight,
