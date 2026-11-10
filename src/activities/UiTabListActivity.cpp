@@ -116,6 +116,32 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   tabProps.count = static_cast<uint16_t>(count);
   tabProps.action = ACTION_TAB;
   tabProps.inputMask = fui::InputTouch;
+  if (plainTabLabels()) {
+    const auto band = screen.takeTop(static_cast<int16_t>(std::max<int>(
+        TOUCH_TAB_BAR_HEIGHT, screen.target().lineHeight(screen.theme().smallText.font) + 2 * screen.theme().spaceMd)));
+    fui::StyleSet styles;
+    styles.explicitlySet = true;
+    styles.normal.foreground = fui::Paint::solid(fui::Color::Black);
+    styles.selected = styles.focused = styles.active = styles.normal;
+    for (int i = 0; i < count; ++i) {
+      fui::TabBarProps label;
+      label.tabs = &tabs[i];
+      label.count = 1;
+      label.action = ACTION_TAB;
+      label.inputMask = fui::InputTouch;
+      label.text = screen.theme().smallText;
+      label.text.bold = tabs[i].selected;
+      label.tabStyles = styles;
+      label.divider = false;
+      const int left = band.x + band.width * i / count;
+      const int right = band.x + band.width * (i + 1) / count;
+      fui::tabBar(screen.frame(),
+                  fui::Rect{static_cast<int16_t>(left), band.y, static_cast<int16_t>(right - left), band.height},
+                  label);
+    }
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+    return;
+  }
   // Pill shape and label size are theme-driven. Lyra uses equal-width slots
   // with small labels so wide text (e.g. "Controls") still fits at large UI scales.
   // Full-slot (RoundedRaff): the pill fills its slot like the legacy layout

@@ -128,14 +128,13 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
     return result;
   }
 
-  // Give the whole page to the sole tap-enabled direction. When both accept
-  // taps, split at the left third. RTL books and Inverted Tap each reverse
-  // the shared zones.
+  // Only the outer quarters turn pages; the middle half stays free.
   const bool inverted = (SETTINGS.pageTurnGesture == CrossPointSettings::INVERTED_TAP ||
                          SETTINGS.previousPageGesture == CrossPointSettings::INVERTED_TAP) != rtlBook;
-  const bool nextZone = inverted ? x < (width * 2) / 3 : x >= width / 3;
-  result.next = nextTaps && (!prevTaps || nextZone);
-  result.prev = prevTaps && (!nextTaps || !nextZone);
+  const bool leftZone = x >= 0 && x < width / 4;
+  const bool rightZone = x >= width - width / 4 && x < width;
+  result.next = nextTaps && (inverted ? leftZone : rightZone);
+  result.prev = prevTaps && (inverted ? rightZone : leftZone);
   result.heldMs = gpio.lastTouchHeldMs();
   return result;
 }
