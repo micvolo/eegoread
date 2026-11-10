@@ -666,9 +666,9 @@ void setup() {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
-  SETTINGS.fontPointSize = std::max<uint8_t>(18, SETTINGS.fontPointSize);
-  SETTINGS.paragraphAlignment = CrossPointSettings::LEFT_ALIGN;
-  SETTINGS.lineSpacing = CrossPointSettings::LINE_SPACING_145;
+  SETTINGS.fontPointSize = 16;
+  SETTINGS.paragraphAlignment = CrossPointSettings::JUSTIFIED;
+  SETTINGS.lineSpacing = CrossPointSettings::LINE_SPACING_130;
   SETTINGS.extraParagraphSpacing = 1;
   SETTINGS.paragraphIndentSpaces = 0;
   SETTINGS.showReaderMenu = CrossPointSettings::READER_MENU_OFF;
