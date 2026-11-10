@@ -69,3 +69,7 @@ technical terms when clearest. Code comments must be short and useful after merg
 For every logical change that can affect shipped firmware or its build—including C/C++, build configuration, partitions, code-generation sources, translations, and release scripts—the main agent must complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) before declaring the work ready or making an approved local commit. That skill owns the required checks, four independent reviews, bounded follow-up, and explicit human acceptance of behavior, architecture, and maintenance ownership.
 
 Read-only inquiries, audits, and reviewers do not run implementation handoff. Pure tests, diagnostics, documentation, and host-only Python scripts use a lighter review unless they alter firmware output or its build. Hardware testing remains the human's responsibility and is required before a PR is opened.
+
+## Personal EEGO USB workflow
+
+The owner authorizes ejecting the identified EEGO reader volume from macOS when needed for flashing. Before concluding the reader is disconnected because no serial port appears, check external disks and mounted volumes: USB Drive mode exposes storage instead of a serial port. Finish pending file operations, identify the reader disk unambiguously, eject only that disk with `diskutil eject`, then wait for restart and check USB Serial/JTAG ports again. Never eject unrelated disks. Continue the already authorized flash when the reader becomes available.
