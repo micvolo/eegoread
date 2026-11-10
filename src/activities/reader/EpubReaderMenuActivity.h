@@ -42,7 +42,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
   static void buildMenuItems(std::vector<MenuItem>& items, bool hasFootnotes, bool hasBookmarks, bool hasClippings);
 
   explicit EpubReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& title,
-                                  const int currentPage, const int totalPages, const int bookProgressPercent,
+                                  const int currentPage, const int estimatedBookPages, const int bookProgressPercent,
                                   const uint8_t currentOrientation, const bool hasFootnotes, bool hasBookmarks,
                                   bool hasClippings, MenuAction& selectedAction);
 
@@ -86,6 +86,6 @@ class EpubReaderMenuActivity final : public UiListActivity {
                                                 StrId::STR_LANDSCAPE_CCW};
   const std::vector<const char*> pageTurnLabels = {I18N.get(StrId::STR_STATE_OFF), "1", "3", "6", "12"};
   int currentPage = 0;
-  int totalPages = 0;
+  int estimatedBookPages = 0;
   int bookProgressPercent = 0;
 };

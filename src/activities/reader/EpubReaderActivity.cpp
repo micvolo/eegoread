@@ -349,9 +349,16 @@ void EpubReaderActivity::openReaderMenu() {
   // pagination buffers; chapterPosition() covers that with the cached position.
   const ChapterPosition position = chapterPosition();
   const int bookProgressPercent = bookPercentFor(position);
+  // Extrapolate the current chapter's page density over the book's byte-weighted progress.
+  const double chapterWeight = static_cast<double>(epub->calculateProgress(currentSpineIndex, 1.0f)) -
+                               epub->calculateProgress(currentSpineIndex, 0.0f);
+  const int estimatedBookPages = chapterWeight > 0 && position.totalPages > 0
+                                     ? static_cast<int>(std::min<double>(std::numeric_limits<int>::max(),
+                                                                         position.totalPages / chapterWeight + 0.5))
+                                     : 0;
 
   startActivityForResult(std::make_unique<EpubReaderMenuActivity>(
-                             renderer, mappedInput, epub->getTitle(), position.displayPage(), position.totalPages,
+                             renderer, mappedInput, epub->getTitle(), position.displayPage(), estimatedBookPages,
                              bookProgressPercent, SETTINGS.orientation, !currentPageFootnotes.empty(),
                              !cachedBookmarks.empty(), CLIPPINGS.hasClippings(), selectedMenuAction),
                          [this](const ActivityResult& result) {

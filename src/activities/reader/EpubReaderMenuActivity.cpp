@@ -16,16 +16,17 @@
 namespace fui = freeink::ui;
 
 EpubReaderMenuActivity::EpubReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                               const std::string& title, const int currentPage, const int totalPages,
-                                               const int bookProgressPercent, const uint8_t currentOrientation,
-                                               const bool hasFootnotes, const bool hasBookmarks,
-                                               const bool hasClippings, MenuAction& selectedAction)
+                                               const std::string& title, const int currentPage,
+                                               const int estimatedBookPages, const int bookProgressPercent,
+                                               const uint8_t currentOrientation, const bool hasFootnotes,
+                                               const bool hasBookmarks, const bool hasClippings,
+                                               MenuAction& selectedAction)
     : UiListActivity("EpubReaderMenu", renderer, mappedInput),
       selectedAction(selectedAction),
       title(title),
       pendingOrientation(currentOrientation),
       currentPage(currentPage),
-      totalPages(totalPages),
+      estimatedBookPages(estimatedBookPages),
       bookProgressPercent(bookProgressPercent) {
   buildMenuItems(menuItems, hasFootnotes, hasBookmarks, hasClippings);
   buildMenuRowItems();
@@ -65,8 +66,6 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
                                             const bool hasBookmarks, const bool hasClippings) {
   items.clear();
   items.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});
-  if (hasFootnotes) items.push_back({MenuAction::FOOTNOTES, StrId::STR_FOOTNOTES});
-  items.push_back({MenuAction::GO_HOME, StrId::STR_GO_HOME_BUTTON});
 }
 
 void EpubReaderMenuActivity::toggleBluetooth() {
@@ -87,7 +86,8 @@ void EpubReaderMenuActivity::closeCancelled() {
 }
 
 bool EpubReaderMenuActivity::handleHomeGesture() {
-  closeCancelled();
+  setResult(MenuResult{static_cast<int>(MenuAction::GO_HOME), pendingOrientation, selectedPageTurnOption});
+  finish();
   return true;
 }
 
@@ -177,17 +177,29 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
       static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
 
-  // Progress summary where the old sub-header band sat.
-  std::string progressLine;
-  if (totalPages > 0) {
-    progressLine = std::string(tr(STR_CHAPTER_PREFIX)) + std::to_string(currentPage) + "/" +
-                   std::to_string(totalPages) + std::string(tr(STR_PAGES_SEPARATOR));
+  auto titleStyle = screen.theme().bodyText;
+  titleStyle.align = fui::TextAlign::Left;
+  titleStyle.bold = true;
+  titleStyle.maxLines = 3;
+  auto detailStyle = screen.theme().smallText;
+  detailStyle.align = fui::TextAlign::Left;
+  const int16_t pad = screen.theme().listSidePadding;
+  const int width = std::max(1, screen.contentRect().width - 2 * pad);
+  const int titleHeight = fui::measureWrappedText(screen.target(), title.c_str(), titleStyle, width).height;
+  const auto titleBand = screen.takeTop(static_cast<int16_t>(titleHeight));
+  screen.target().text(titleBand.inset(fui::Insets{0, pad, 0, pad}), title.c_str(), titleStyle);
+  screen.spacer(screen.theme().spaceLg);
+  char summary[96];
+  if (estimatedBookPages > 0) {
+    snprintf(summary, sizeof(summary), tr(STR_BOOK_ESTIMATED_PAGES), estimatedBookPages);
+  } else {
+    snprintf(summary, sizeof(summary), "%s", tr(STR_BOOK_PAGES_UNKNOWN));
   }
-  progressLine += std::string(tr(STR_BOOK_PREFIX)) + std::to_string(bookProgressPercent) + "%";
-  const fui::Rect band = screen.takeTop(static_cast<int16_t>(metrics.tabBarHeight));
-  const int16_t pad = screen.theme().headerSidePadding;
-  screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), progressLine.c_str(), screen.theme().smallText);
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  const int16_t lineHeight = screen.target().lineHeight(detailStyle.font);
+  screen.target().text(screen.takeTop(lineHeight).inset(fui::Insets{0, pad, 0, pad}), summary, detailStyle);
+  snprintf(summary, sizeof(summary), tr(STR_BOOK_PROGRESS_PERCENT), bookProgressPercent);
+  screen.target().text(screen.takeTop(lineHeight).inset(fui::Insets{0, pad, 0, pad}), summary, detailStyle);
+  screen.spacer(screen.theme().spaceLg);
 
   // menuRowItems's labels/actionValue were set once in the constructor (see
   // buildMenuRowItems()); only rows with live values need refreshing here.
@@ -223,7 +235,7 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
 void EpubReaderMenuActivity::drawChrome() {
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), title.c_str());
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), nullptr);
 }
 
 void EpubReaderMenuActivity::render(RenderLock&& lock) {

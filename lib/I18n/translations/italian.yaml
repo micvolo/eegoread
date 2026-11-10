@@ -660,3 +660,7 @@ STR_WIFI_NETWORKS: "Reti Wi-Fi"
 STR_WORD_SPACING: "Spaziatura parole"
 STR_XTC_STATUS_BAR: "Barra di stato XTC"
 STR_YES: "Sì"
+
+STR_BOOK_ESTIMATED_PAGES: "Pagine totali stimate: %d"
+STR_BOOK_PAGES_UNKNOWN: "Pagine totali: non disponibili"
+STR_BOOK_PROGRESS_PERCENT: "Avanzamento: %d%%"

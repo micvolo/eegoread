@@ -33,7 +33,7 @@ void HomeActivity::onEnter() {
   rows[libraryIndex + 1].label = tr(STR_FILE_TRANSFER);
   rows[libraryIndex + 1].actionValue = libraryIndex + 1;
   coverPath.clear();
-  coverHeight = std::min(320, renderer.getScreenHeight() / 2);
+  coverHeight = std::min(480, renderer.getScreenHeight() * 2 / 3);
   if (hasContinue) {
     coverPath = UITheme::getCoverThumbPath(currentBook.coverBmpPath, coverHeight);
     if (!Storage.exists(coverPath.c_str()) && FsHelpers::hasReflowableBookExtension(continuePath)) {
@@ -68,14 +68,14 @@ void HomeActivity::buildScreen(UiScreen& screen) {
   }
   props.labelText = theme.bodyText;
   props.labelText.bold = true;
-  props.labelText.align = fui::TextAlign::Center;
+  props.labelText.align = fui::TextAlign::Left;
   props.labelText.maxLines = 1;
   props.subtitleText = theme.smallText;
   props.subtitleText.font = fui::GfxRendererTarget::FONT_LABEL;
   props.subtitleText.bold = false;
-  props.subtitleText.align = fui::TextAlign::Center;
+  props.subtitleText.align = fui::TextAlign::Left;
   props.subtitleText.maxLines = 1;
-  props.centerSingleLine = true;
+  props.centerSingleLine = false;
   if (!continuePath.empty()) {
     // Equal-height menu slots keep Library and File Transfer evenly spaced.
     props.rowHeight = static_cast<int16_t>(std::max<int>(
@@ -85,9 +85,10 @@ void HomeActivity::buildScreen(UiScreen& screen) {
     const int menuHeight = props.count * props.rowHeight + (props.count - 1) * props.rowGap;
     const int gap = theme.spaceLg;
     const int imageHeight =
-        std::max(0, std::min<int>(coverHeight, std::min(content.width * 3 / 2, content.height - menuHeight - gap)));
+        std::max(0, std::min<int>(coverHeight, std::min(std::max(0, content.width - 2 * theme.listSidePadding) * 3 / 2,
+                                                        content.height - menuHeight - gap)));
     const auto artwork = screen.takeTop(static_cast<int16_t>(imageHeight));
-    const fui::Rect cover{static_cast<int16_t>(artwork.x + (artwork.width - imageHeight * 2 / 3) / 2), artwork.y,
+    const fui::Rect cover{static_cast<int16_t>(artwork.x + theme.listSidePadding), artwork.y,
                           static_cast<int16_t>(imageHeight * 2 / 3), static_cast<int16_t>(imageHeight)};
     if (imageHeight > 0) coverCache.paint(cover, 0, coverPath, true);
     screen.frame().hit(artwork, ACTION_ROW, 0, fui::InputTouch);
