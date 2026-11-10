@@ -668,3 +668,6 @@ STR_SET_SLEEP_COVER_CONFIRM: "Set Sleep Cover?"
 STR_BOOK_ESTIMATED_PAGES: "Estimated total pages: %d"
 STR_BOOK_PAGES_UNKNOWN: "Total pages: unavailable"
 STR_BOOK_PROGRESS_PERCENT: "Progress: %d%%"
+
+STR_CHAPTER_PAGE_POSITION: "Chapter: %d / %d pages"
+STR_CHAPTER_PAGES_UNKNOWN: "Chapter pages: unavailable"

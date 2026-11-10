@@ -17,15 +17,16 @@ namespace fui = freeink::ui;
 
 EpubReaderMenuActivity::EpubReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                                const std::string& title, const int currentPage,
-                                               const int estimatedBookPages, const int bookProgressPercent,
-                                               const uint8_t currentOrientation, const bool hasFootnotes,
-                                               const bool hasBookmarks, const bool hasClippings,
-                                               MenuAction& selectedAction)
+                                               const int chapterTotalPages, const int estimatedBookPages,
+                                               const int bookProgressPercent, const uint8_t currentOrientation,
+                                               const bool hasFootnotes, const bool hasBookmarks,
+                                               const bool hasClippings, MenuAction& selectedAction)
     : UiListActivity("EpubReaderMenu", renderer, mappedInput),
       selectedAction(selectedAction),
       title(title),
       pendingOrientation(currentOrientation),
       currentPage(currentPage),
+      chapterTotalPages(chapterTotalPages),
       estimatedBookPages(estimatedBookPages),
       bookProgressPercent(bookProgressPercent) {
   buildMenuItems(menuItems, hasFootnotes, hasBookmarks, hasClippings);
@@ -182,12 +183,18 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
   const int16_t pad = screen.theme().listSidePadding;
   screen.spacer(screen.theme().spaceMd);
   char summary[96];
+  const int16_t lineHeight = screen.target().lineHeight(detailStyle.font);
+  if (chapterTotalPages > 0) {
+    snprintf(summary, sizeof(summary), tr(STR_CHAPTER_PAGE_POSITION), currentPage, chapterTotalPages);
+  } else {
+    snprintf(summary, sizeof(summary), "%s", tr(STR_CHAPTER_PAGES_UNKNOWN));
+  }
+  screen.target().text(screen.takeTop(lineHeight).inset(fui::Insets{0, pad, 0, pad}), summary, detailStyle);
   if (estimatedBookPages > 0) {
     snprintf(summary, sizeof(summary), tr(STR_BOOK_ESTIMATED_PAGES), estimatedBookPages);
   } else {
     snprintf(summary, sizeof(summary), "%s", tr(STR_BOOK_PAGES_UNKNOWN));
   }
-  const int16_t lineHeight = screen.target().lineHeight(detailStyle.font);
   screen.target().text(screen.takeTop(lineHeight).inset(fui::Insets{0, pad, 0, pad}), summary, detailStyle);
   snprintf(summary, sizeof(summary), tr(STR_BOOK_PROGRESS_PERCENT), bookProgressPercent);
   screen.target().text(screen.takeTop(lineHeight).inset(fui::Insets{0, pad, 0, pad}), summary, detailStyle);
