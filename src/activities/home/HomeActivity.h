@@ -22,7 +22,6 @@ class HomeActivity final : public UiListActivity {
   RecentBook currentBook;
   std::string coverPath;
   HomeCoverCache coverCache;
-  freeink::ui::BookCardProps card;
   int coverHeight = 0;
   freeink::ui::ListItem rows[3]{};
   int listCount() const override { return continuePath.empty() ? 2 : 3; }

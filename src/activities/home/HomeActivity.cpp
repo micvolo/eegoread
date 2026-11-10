@@ -31,7 +31,7 @@ void HomeActivity::onEnter() {
   rows[libraryIndex + 1].label = tr(STR_FILE_TRANSFER);
   rows[libraryIndex + 1].actionValue = libraryIndex + 1;
   coverPath.clear();
-  coverHeight = std::min(160, renderer.getScreenHeight() / 4);
+  coverHeight = std::min(320, renderer.getScreenHeight() / 2);
   if (hasContinue) {
     coverPath = UITheme::getCoverThumbPath(currentBook.coverBmpPath, coverHeight);
     if (!Storage.exists(coverPath.c_str()) && FsHelpers::hasReflowableBookExtension(continuePath)) {
@@ -49,30 +49,61 @@ void HomeActivity::buildScreen(UiScreen& screen) {
                                                 static_cast<int16_t>(renderer.getScreenWidth() - safe.x - safe.width),
                                                 static_cast<int16_t>(renderer.getScreenHeight() - safe.y - safe.height),
                                                 static_cast<int16_t>(safe.x)});
-  if (!continuePath.empty()) {
-    card = {};
-    card.action = ACTION_ROW;
-    card.value = 0;
-    card.title = currentBook.title.c_str();
-    card.author = currentBook.author.c_str();
-    card.titleText = screen.theme().bodyText;
-    card.titleText.maxLines = 3;
-    card.authorText = screen.theme().smallText;
-    card.coverSize = {static_cast<int16_t>(coverHeight * 2 / 3), static_cast<int16_t>(coverHeight)};
-    card.progressMax = 0;
-    card.styles = screen.theme().listRow;
-    card.coverPainterUserData = this;
-    card.coverPainter = [](fui::DrawTarget&, fui::Rect rect, const fui::BookCardProps&, void* user) {
-      auto* self = static_cast<HomeActivity*>(user);
-      return self->coverCache.paint(rect, 0, self->coverPath);
-    };
-    fui::bookCard(screen.frame(), screen.takeTop(static_cast<int16_t>(coverHeight + 24)), card);
-    screen.spacer(screen.theme().spaceLg);
-  }
   fui::ListProps props;
   props.items = rows;
   props.count = listCount();
   props.action = ACTION_ROW;
+  const auto& theme = screen.theme();
+  const int padding = screen.device().hasTouch ? theme.listTouchRowPaddingY : theme.listRowPaddingY;
+  props.rowHeight = static_cast<int16_t>(std::max<int>(
+      theme.listMinRowHeight, screen.target().lineHeight(theme.bodyText.font) + 2 * std::max(0, padding)));
+  props.rowGap = theme.listRowGap;
+  if (screen.device().hasTouch) {
+    props.rowHeight = static_cast<int16_t>(std::max<int>(
+        props.rowHeight,
+        std::max<int>(theme.listTouchMinRowHeight, std::max<int>(screen.device().minTouchSize, theme.minTouchSize))));
+    props.rowGap = std::max(theme.listRowGap, theme.listTouchRowGap);
+  }
+  if (!continuePath.empty()) {
+    auto titleStyle = theme.bodyText;
+    titleStyle.bold = true;
+    titleStyle.align = fui::TextAlign::Center;
+    titleStyle.maxLines = 2;
+    auto authorStyle = theme.smallText;
+    authorStyle.bold = false;
+    authorStyle.align = fui::TextAlign::Center;
+    authorStyle.maxLines = 1;
+    const auto content = screen.contentRect();
+    const int textWidth = std::max(1, content.width - 2 * theme.spaceLg);
+    const int titleHeight =
+        fui::measureWrappedText(screen.target(), currentBook.title.c_str(), titleStyle, textWidth).height;
+    const int authorHeight = currentBook.author.empty() ? 0 : screen.target().lineHeight(authorStyle.font);
+    const int menuHeight = props.count * props.rowHeight + (props.count - 1) * props.rowGap;
+    const int gap = theme.spaceMd;
+    const int imageHeight =
+        std::max(0, std::min<int>(coverHeight, std::min(textWidth * 3 / 2, content.height - menuHeight - titleHeight -
+                                                                               authorHeight - 4 * gap)));
+    const auto artwork = screen.takeTop(static_cast<int16_t>(imageHeight));
+    const fui::Rect cover{static_cast<int16_t>(artwork.x + (artwork.width - imageHeight * 2 / 3) / 2), artwork.y,
+                          static_cast<int16_t>(imageHeight * 2 / 3), static_cast<int16_t>(imageHeight)};
+    if (imageHeight > 0) coverCache.paint(cover, 0, coverPath, true);
+    screen.spacer(gap);
+    const auto titleBand = screen.takeTop(static_cast<int16_t>(titleHeight));
+    screen.target().text(fui::Rect{static_cast<int16_t>(titleBand.x + theme.spaceLg), titleBand.y,
+                                   static_cast<int16_t>(textWidth), titleBand.height},
+                         currentBook.title.c_str(), titleStyle);
+    if (authorHeight > 0) {
+      screen.spacer(gap);
+      const auto authorBand = screen.takeTop(static_cast<int16_t>(authorHeight));
+      screen.target().text(fui::Rect{static_cast<int16_t>(authorBand.x + theme.spaceLg), authorBand.y,
+                                     static_cast<int16_t>(textWidth), authorBand.height},
+                           currentBook.author.c_str(), authorStyle);
+    }
+    screen.spacer(2 * gap);
+    const int heroHeight = screen.contentRect().y - content.y;
+    screen.frame().hit(fui::Rect{content.x, content.y, content.width, static_cast<int16_t>(heroHeight)}, ACTION_ROW, 0,
+                       fui::InputTouch);
+  }
   props.inputMask = fui::InputTouch;
   syncListViewport(screen, props);
   screen.list(props);
