@@ -22,6 +22,11 @@
 #include <WiFi.h>
 #include <XteinkDetect.h>
 #include <builtinFonts/all.h>
+#include <builtinFonts/serif_ui_body.h>
+#include <builtinFonts/serif_ui_body_bold.h>
+#include <builtinFonts/serif_ui_small.h>
+#include <builtinFonts/serif_ui_subtitle.h>
+#include <builtinFonts/serif_ui_subtitle_bold.h>
 #include <esp_heap_caps.h>
 #include <esp_wifi.h>
 #include <time.h>
@@ -109,16 +114,16 @@ EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFo
 
 #endif  // OMIT_FONTS
 
-EpdFont smallFont(&ubuntu_8_regular);
-EpdFontFamily smallFontFamily(8, &smallFont);
+EpdFont smallFont(&serif_ui_small);
+EpdFontFamily smallFontFamily(10, &smallFont);
 
-EpdFont ui10RegularFont(&ubuntu_10_regular);
-EpdFont ui10BoldFont(&ubuntu_10_bold);
-EpdFontFamily ui10FontFamily(10, &ui10RegularFont, &ui10BoldFont);
+EpdFont ui10RegularFont(&serif_ui_subtitle);
+EpdFont ui10BoldFont(&serif_ui_subtitle_bold);
+EpdFontFamily ui10FontFamily(13, &ui10RegularFont, &ui10BoldFont);
 
-EpdFont ui12RegularFont(&ubuntu_12_regular);
-EpdFont ui12BoldFont(&ubuntu_12_bold);
-EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
+EpdFont ui12RegularFont(&serif_ui_body);
+EpdFont ui12BoldFont(&serif_ui_body_bold);
+EpdFontFamily ui12FontFamily(15, &ui12RegularFont, &ui12BoldFont);
 
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
 RTC_NOINIT_ATTR uint32_t silentRebootMagic;
@@ -661,6 +666,16 @@ void setup() {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
+  SETTINGS.refreshFrequency = CrossPointSettings::REFRESH_5;
+  SETTINGS.textAntiAliasing = 1;
+  SETTINGS.pageTurnGesture = CrossPointSettings::TAP_ONLY;
+  SETTINGS.previousPageGesture = CrossPointSettings::TAP_ONLY;
+  SETTINGS.shortPwrBtn = CrossPointSettings::PWR_CONFIRM;
+  SETTINGS.ble.enabled = false;
+  SETTINGS.pluginsEnabled = 0;
+  SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_LIST;
+  SETTINGS.homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
+  WiFi.mode(WIFI_OFF);
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
   timezones::applyToClock();

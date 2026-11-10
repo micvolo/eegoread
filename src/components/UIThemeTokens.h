@@ -20,8 +20,8 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.listRowGap = static_cast<int16_t>(metrics.listRowGap);
   tokens.listRowRadius = static_cast<uint8_t>(metrics.listRowRadius);
   tokens.listInset = static_cast<int16_t>(metrics.listInset);
-  tokens.listSidePadding = static_cast<int16_t>(metrics.listSidePadding);
-  tokens.listSelectionStyle = static_cast<fui::SelectionStyle>(metrics.listSelectionStyle);
+  tokens.listSidePadding = static_cast<int16_t>(std::max(28, metrics.listSidePadding));
+  tokens.listSelectionStyle = fui::SelectionStyle::EmDash;
   tokens.listScrollWidth = static_cast<int16_t>(metrics.listScrollWidth);
   tokens.listScrollSide = static_cast<uint8_t>(metrics.listScrollSide);
   // No extra scroll-track inset: the bezel is already compensated once at the
@@ -35,7 +35,7 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   // a different height than every GUI.drawHeader band.
   tokens.headerHeight = static_cast<int16_t>(metrics.headerHeight);
   tokens.headerSidePadding = static_cast<int16_t>(metrics.headerSidePadding);
-  tokens.headerUnderline = static_cast<uint8_t>(metrics.headerUnderlineSize);
+  tokens.headerUnderline = 0;
   tokens.headerTitleAlign = static_cast<fui::TextAlign>(metrics.headerTitleAlign);
   // Control-panel shape (sheet corners, tiles, step buttons, capsule slider),
   // so the control center follows the theme like every list and header does.

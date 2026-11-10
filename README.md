@@ -1,3 +1,5 @@
+> Personal minimal EEGO A4 fork: see [usage and USB maintenance](docs/minimal-eegoread.md). The feature descriptions below refer to upstream CrossPoint.
+
 # CrossPoint Reader
 
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)
