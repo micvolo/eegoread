@@ -92,8 +92,15 @@ void HomeActivity::buildScreen(UiScreen& screen) {
                           static_cast<int16_t>(imageHeight * 2 / 3), static_cast<int16_t>(imageHeight)};
     if (imageHeight > 0) coverCache.paint(cover, 0, coverPath, true);
     screen.frame().hit(artwork, ACTION_ROW, 0, fui::InputTouch);
-    screen.spacer(gap);
+    screen.spacer(theme.spaceSm);
   }
+  // Keep the artwork size above, then compact only the menu beneath it.
+  props.rowGap = 0;
+  props.rowPaddingY = 0;
+  props.rowHeight = static_cast<int16_t>(
+      std::max<int>(screen.target().lineHeight(props.labelText.font),
+                    screen.device().hasTouch ? std::max<int>(theme.minTouchSize, screen.device().minTouchSize)
+                                             : theme.listMinRowHeight));
   props.inputMask = fui::InputTouch;
   syncListViewport(screen, props);
   screen.list(props);

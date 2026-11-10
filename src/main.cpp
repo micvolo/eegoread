@@ -666,6 +666,8 @@ void setup() {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
+  SETTINGS.fontPointSize = std::max<uint8_t>(18, SETTINGS.fontPointSize);
+  SETTINGS.showReaderMenu = CrossPointSettings::READER_MENU_OFF;
   SETTINGS.refreshFrequency = CrossPointSettings::REFRESH_15;
   SETTINGS.textAntiAliasing = 1;
   SETTINGS.pageTurnGesture = CrossPointSettings::TAP_ONLY;
