@@ -88,7 +88,7 @@ void HomeActivity::buildScreen(UiScreen& screen) {
         std::max(0, std::min<int>(coverHeight, std::min(std::max(0, content.width - 2 * theme.listSidePadding) * 3 / 2,
                                                         content.height - menuHeight - gap)));
     const auto artwork = screen.takeTop(static_cast<int16_t>(imageHeight));
-    const fui::Rect cover{static_cast<int16_t>(artwork.x + theme.listSidePadding), artwork.y,
+    const fui::Rect cover{static_cast<int16_t>(artwork.x + (artwork.width - imageHeight * 2 / 3) / 2), artwork.y,
                           static_cast<int16_t>(imageHeight * 2 / 3), static_cast<int16_t>(imageHeight)};
     if (imageHeight > 0) coverCache.paint(cover, 0, coverPath, true);
     screen.frame().hit(artwork, ACTION_ROW, 0, fui::InputTouch);

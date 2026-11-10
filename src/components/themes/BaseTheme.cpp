@@ -754,16 +754,20 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
 Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message) const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int marginX = metrics.popupMarginX;
-  const int marginY = metrics.popupMarginY;
-  const int y = metrics.headerHeight;
+  int top, right, bottom, left;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   const int w = renderer.getScreenWidth();
-  const auto lines = renderer.wrappedText(UI_12_FONT_ID, message, w - marginX * 2, 3);
-  const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
-  const int h = lineHeight * std::max(1, static_cast<int>(lines.size())) + marginY * 2;
+  const int visibleWidth = std::max(1, w - left - right);
+  const auto lines = renderer.wrappedText(SMALL_FONT_ID, message, std::max(1, visibleWidth - marginX * 2), 2);
+  const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
+  const int h =
+      std::min(renderer.getScreenHeight(), lineHeight * std::max(1, static_cast<int>(lines.size())) + 16 + bottom);
   const int x = 0;
-  renderer.fillRect(x, y, w, h, false);
+  const int y = renderer.getScreenHeight() - h;
+  renderer.fillRect(x, y, w, h, true);
   for (size_t i = 0; i < lines.size(); ++i) {
-    renderer.drawText(UI_12_FONT_ID, marginX, y + marginY + i * lineHeight, lines[i].c_str(), true);
+    const int textX = left + (visibleWidth - renderer.getTextWidth(SMALL_FONT_ID, lines[i].c_str())) / 2;
+    renderer.drawText(SMALL_FONT_ID, textX, y + 4 + i * lineHeight, lines[i].c_str(), false);
   }
   renderer.displayBuffer();
   return Rect{x, y, w, h};
@@ -775,20 +779,21 @@ void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layou
   const int barWidth =
       std::max(0, layout.width - metrics.popupMarginX * 2);  // twice the margin in drawPopup to match text width
   const int barX = layout.x + (layout.width - barWidth) / 2;
-  const int barY = layout.y + layout.height - metrics.popupMarginY / 2 - barHeight / 2 - 1;
+  int top, right, bottom, left;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  const int barY = layout.y + layout.height - bottom - barHeight - 2;
   if (barWidth <= 0 || barHeight <= 0) {
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     return;
   }
 
-  const int scaledProgress = metrics.popupProgressClampPercent ? std::clamp(progress, 0, 100) : progress;
-  const int fillWidth = barWidth * scaledProgress / 100;
-
+  const int fillWidth = barWidth * std::clamp(progress, 0, 100) / 100;
+  renderer.fillRect(barX, barY, barWidth, barHeight, true);
   if (metrics.popupProgressDrawOutline) {
-    renderer.drawRect(barX, barY, barWidth, barHeight, 1, true);
+    renderer.drawRect(barX, barY, barWidth, barHeight, 1, false);
   }
   if (fillWidth > 0) {
-    renderer.fillRect(barX, barY, fillWidth, barHeight, true);
+    renderer.fillRect(barX, barY, fillWidth, barHeight, false);
   }
 
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);

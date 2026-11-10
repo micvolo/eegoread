@@ -53,8 +53,10 @@ bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path
       if (fitArtwork) {
         const float scale = std::min(1.0f, std::min(static_cast<float>(rect.width) / coverBitmap.getWidth(),
                                                     static_cast<float>(rect.height) / coverBitmap.getHeight()));
+        const int width = static_cast<int>(coverBitmap.getWidth() * scale);
         const int height = static_cast<int>(coverBitmap.getHeight() * scale);
-        drawn = renderer.drawBitmap(coverBitmap, rect.x, rect.y + (rect.height - height) / 2, rect.width, rect.height);
+        drawn = renderer.drawBitmap(coverBitmap, rect.x + (rect.width - width) / 2, rect.y + (rect.height - height) / 2,
+                                    rect.width, rect.height);
       } else {
         // The art nudges a few px right of center; the spine below hugs its
         // left edge either way.

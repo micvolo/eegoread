@@ -177,18 +177,10 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
       static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
 
-  auto titleStyle = screen.theme().bodyText;
-  titleStyle.align = fui::TextAlign::Left;
-  titleStyle.bold = true;
-  titleStyle.maxLines = 3;
   auto detailStyle = screen.theme().smallText;
   detailStyle.align = fui::TextAlign::Left;
   const int16_t pad = screen.theme().listSidePadding;
-  const int width = std::max(1, screen.contentRect().width - 2 * pad);
-  const int titleHeight = fui::measureWrappedText(screen.target(), title.c_str(), titleStyle, width).height;
-  const auto titleBand = screen.takeTop(static_cast<int16_t>(titleHeight));
-  screen.target().text(titleBand.inset(fui::Insets{0, pad, 0, pad}), title.c_str(), titleStyle);
-  screen.spacer(screen.theme().spaceLg);
+  screen.spacer(screen.theme().spaceMd);
   char summary[96];
   if (estimatedBookPages > 0) {
     snprintf(summary, sizeof(summary), tr(STR_BOOK_ESTIMATED_PAGES), estimatedBookPages);
@@ -235,7 +227,7 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
 void EpubReaderMenuActivity::drawChrome() {
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), nullptr);
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), title.c_str());
 }
 
 void EpubReaderMenuActivity::render(RenderLock&& lock) {
