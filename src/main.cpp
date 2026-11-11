@@ -673,7 +673,8 @@ void setup() {
   SETTINGS.orientation = CrossPointSettings::LANDSCAPE_CCW;
   SETTINGS.extraParagraphSpacing = 1;
   SETTINGS.paragraphIndentSpaces = 0;
-  SETTINGS.showReaderMenu = CrossPointSettings::READER_MENU_OFF;
+  SETTINGS.showReaderMenu = CrossPointSettings::READER_MENU_TAP;
+  SETTINGS.screenMargin = CrossPointSettings::SCREEN_MARGIN_MIN;
   SETTINGS.refreshFrequency = CrossPointSettings::REFRESH_15;
   SETTINGS.textAntiAliasing = 1;
   SETTINGS.pageTurnGesture = CrossPointSettings::TAP_ONLY;

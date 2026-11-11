@@ -327,41 +327,13 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
   auto& status = props.status;
 
-  // Status text stays at the fixed small font on every screen: FONT_LABEL is
-  // bound to SMALL_FONT_ID by makeUiTarget() (FUI screens) and drawHeader()
-  // (passive frames), while the uiScale FONT_SMALL is for list subtitles.
-  status.battery.text.font = freeink::ui::GfxRendererTarget::FONT_LABEL;
-
-  status.showBattery = true;
-  const uint16_t percentage = powerManager.getBatteryPercentage();
-  status.battery.percent = static_cast<uint8_t>(percentage > 100 ? 100 : percentage);
-  status.battery.charging = gpio.isUsbConnected();
-  // Static label buffers: headers draw on the single render task, and the
-  // strings only need to outlive the fui::header() call that consumes them.
-  static char percentText[8];
-  if (SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_BATTERY_PERCENTAGE::HIDE_ALWAYS) {
-    snprintf(percentText, sizeof(percentText), "%u%%", static_cast<unsigned>(percentage));
-    status.battery.label = percentText;
-  }
-  status.battery.glyphWidth = static_cast<int16_t>(metrics.batteryWidth);
-  status.battery.glyphHeight = static_cast<int16_t>(metrics.batteryHeight);
-  status.battery.gap = batteryPercentSpacing;
-  status.batteryLeft = metrics.headerBatterySide == 1;
+  status.showBattery = false;
   status.edgeInset = static_cast<int16_t>(headerStatusInset());
 
-  // Header chrome geometry. Status lives on the theme's thin top strip in
-  // fixed corners — battery top-right, a corner clock (headerClockCentered =
-  // false) top-left, a centered clock top-center — and never repositions.
-  // The content row (title, back arrow, trailing action buttons) centers on
-  // the region between the strip and the band bottom, so its padding reads
-  // as balanced under the status line rather than against the full band.
-  // Text hangs low in its line cell by the font's internal leading; the icon
-  // buttons drop by that amount to align with the glyphs the user sees.
-  // Buttons keep a standard square (a band-8 button dwarfs its 24px icon);
-  // the boxes are invisible and minTouchSize pads the tap target.
+  // Keep the optional clock strip; center title and back control below it.
   constexpr int16_t headerButtonSize = 48;
   const int16_t bandHeight = static_cast<int16_t>(metrics.headerHeight);
-  const int16_t strip = static_cast<int16_t>(metrics.batteryBarHeight);
+  const int16_t strip = SETTINGS.clockShowInHeader ? static_cast<int16_t>(metrics.batteryBarHeight) : 0;
   const int titleFontId = uiScaleSpec().titleFontId;
   const int16_t opticalDrop =
       static_cast<int16_t>((renderer.getLineHeight(titleFontId) - renderer.getTextHeight(titleFontId)) / 2);
@@ -377,7 +349,7 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
   status.stripHeight = strip;
   status.clockCentered = metrics.headerClockCentered;
 
-  // Header clock, opposite the battery, on every screen that draws this band
+  // Optional header clock on every screen that draws this band
   // (SETTINGS.clockShowInHeader). Themes whose title layout has no room for
   // the clock's left reserve opt out via headerShowsClock.
   static char clockText[10];

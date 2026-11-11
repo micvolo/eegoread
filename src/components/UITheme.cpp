@@ -78,6 +78,8 @@ const ThemeMetrics& UITheme::getMetrics() const {
   const bool touch = gpio.hasTouch();
   if (!metricsValid || touch != metricsForTouch) {
     adjustedMetrics = *currentMetrics;
+    adjustedMetrics.topPadding = 0;
+    adjustedMetrics.headerHeight = 80;
     if (touch) {
       adjustedMetrics.buttonHintsHeight = 0;
     }

@@ -357,22 +357,33 @@ void EpubReaderActivity::openReaderMenu() {
                                                                          position.totalPages / chapterWeight + 0.5))
                                      : 0;
 
+  int tocIndex;
+  {
+    RenderLock lock;
+    tocIndex = currentTocIndex();
+    if (section) {
+      rememberCurrentContentOffset();
+      cachedSpineIndex = currentSpineIndex;
+      cachedChapterTotalPageCount = section->pageCount;
+      nextPageNumber = section->currentPage;
+    }
+    section.reset();
+  }
+  const EpubReaderChapterSelectionActivity::BookInfo info{position.displayPage(), position.totalPages,
+                                                          estimatedBookPages, bookProgressPercent};
   startActivityForResult(
-      std::make_unique<EpubReaderMenuActivity>(renderer, mappedInput, epub->getTitle(), position.displayPage(),
-                                               position.totalPages, estimatedBookPages, bookProgressPercent,
-                                               SETTINGS.orientation, !currentPageFootnotes.empty(),
-                                               !cachedBookmarks.empty(), CLIPPINGS.hasClippings(), selectedMenuAction),
+      std::make_unique<EpubReaderChapterSelectionActivity>(renderer, mappedInput, epub, tocIndex, info),
       [this](const ActivityResult& result) {
-        const auto& menu = std::get<MenuResult>(result.data);
-
-        if (SETTINGS.orientation != menu.orientation) {
-          applyOrientation(menu.orientation);
-        }
-
-        toggleAutoPageTurn(menu.pageTurnOption);
         if (!result.isCancelled) {
-          onReaderMenuConfirm(static_cast<EpubReaderMenuActivity::MenuAction>(menu.action));
+          const auto& chapter = std::get<ChapterResult>(result.data);
+          RenderLock lock;
+          clearDeferredReposition();
+          currentSpineIndex = chapter.spineIndex;
+          pendingAnchor = chapter.anchor;
+          nextPageNumber = 0;
+          section.reset();
         }
+        requestUpdate();
       });
 }
 

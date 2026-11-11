@@ -15,8 +15,10 @@ namespace fui = freeink::ui;
 EpubReaderChapterSelectionActivity::EpubReaderChapterSelectionActivity(GfxRenderer& renderer,
                                                                        MappedInputManager& mappedInput,
                                                                        const std::shared_ptr<Epub>& epub,
-                                                                       const int currentTocIndex)
+                                                                       const int currentTocIndex,
+                                                                       std::optional<BookInfo> bookInfo)
     : UiListActivity("EpubReaderChapterSelection", renderer, mappedInput),
+      bookInfo(bookInfo),
       epub(epub),
       currentTocIndex(currentTocIndex) {}
 
@@ -134,6 +136,32 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   if (!epub) {
     return;
   }
+  if (bookInfo) {
+    auto detail = screen.theme().smallText;
+    detail.align = fui::TextAlign::Left;
+    const int16_t lineHeight = screen.target().lineHeight(detail.font);
+    const int16_t pad = screen.theme().listSidePadding;
+    const auto line = [&](const char* text) {
+      screen.target().text(screen.takeTop(lineHeight).inset(fui::Insets{0, pad, 0, pad}), text, detail);
+    };
+    if (!epub->getAuthor().empty()) line(epub->getAuthor().c_str());
+    char summary[128];
+    if (!epub->getLanguage().empty()) {
+      snprintf(summary, sizeof(summary), "%s: %s", tr(STR_LANGUAGE), epub->getLanguage().c_str());
+      line(summary);
+    }
+    snprintf(summary, sizeof(summary), tr(STR_BOOK_PROGRESS_PERCENT), bookInfo->progressPercent);
+    line(summary);
+    if (bookInfo->chapterPages > 0) {
+      snprintf(summary, sizeof(summary), tr(STR_CHAPTER_PAGE_POSITION), bookInfo->currentPage, bookInfo->chapterPages);
+      line(summary);
+    }
+    if (bookInfo->estimatedBookPages > 0) {
+      snprintf(summary, sizeof(summary), tr(STR_BOOK_ESTIMATED_PAGES), bookInfo->estimatedBookPages);
+      line(summary);
+    }
+    screen.spacer(screen.theme().spaceMd);
+  }
   if (listCount() == 0) {
     screen.centeredText(tr(STR_NO_CHAPTERS), screen.theme().bodyText);
     return;
@@ -154,5 +182,6 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_SELECT_CHAPTER));
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
+                 bookInfo && epub ? epub->getTitle().c_str() : tr(STR_SELECT_CHAPTER));
 }

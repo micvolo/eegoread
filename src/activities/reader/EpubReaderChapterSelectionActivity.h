@@ -2,11 +2,22 @@
 #include <Epub.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "activities/UiListActivity.h"
 
 class EpubReaderChapterSelectionActivity final : public UiListActivity {
+ public:
+  struct BookInfo {
+    int currentPage;
+    int chapterPages;
+    int estimatedBookPages;
+    int progressPercent;
+  };
+
+ private:
+  std::optional<BookInfo> bookInfo;
   std::shared_ptr<Epub> epub;
   int currentTocIndex = 0;
 
@@ -37,6 +48,7 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
 
  public:
   explicit EpubReaderChapterSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                              const std::shared_ptr<Epub>& epub, int currentTocIndex);
+                                              const std::shared_ptr<Epub>& epub, int currentTocIndex,
+                                              std::optional<BookInfo> bookInfo = std::nullopt);
   void onEnter() override;
 };
