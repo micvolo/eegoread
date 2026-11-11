@@ -6,11 +6,10 @@ CrossPoint Reader is open-source e-reader firmware for Xteink and other FreeInk-
 
 The [FreeInk SDK](freeink-sdk/) supplies the board profiles, hardware drivers,
 and shared UI components. Before adding an API or device-specific code, check
-the firmware HAL and the SDK source at the revision pinned by this repository.
+the firmware HAL and the SDK source vendored in this repository.
 Use the [SDK documentation](freeink-sdk/docs/README.md) and
 [FreeInk SDK index](https://freeink.org/llms.txt) to find the relevant contract.
-Check `git submodule status`: a different local SDK revision must be accounted
-for, not silently treated as the pinned firmware dependency.
+The SDK sources are tracked directly; Lucide icons remain an external submodule.
 
 ## Start here
 
