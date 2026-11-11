@@ -668,7 +668,9 @@ void setup() {
   SETTINGS.loadFromFile();
   SETTINGS.fontPointSize = 16;
   SETTINGS.paragraphAlignment = CrossPointSettings::JUSTIFIED;
-  SETTINGS.lineSpacing = CrossPointSettings::LINE_SPACING_130;
+  SETTINGS.lineSpacing = CrossPointSettings::LINE_SPACING_120;
+  // Panel-native landscape turns the text clockwise relative to Portrait.
+  SETTINGS.orientation = CrossPointSettings::LANDSCAPE_CCW;
   SETTINGS.extraParagraphSpacing = 1;
   SETTINGS.paragraphIndentSpaces = 0;
   SETTINGS.showReaderMenu = CrossPointSettings::READER_MENU_OFF;
