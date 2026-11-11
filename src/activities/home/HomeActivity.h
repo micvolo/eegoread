@@ -23,8 +23,8 @@ class HomeActivity final : public UiListActivity {
   std::string coverPath;
   HomeCoverCache coverCache;
   int coverHeight = 0;
-  freeink::ui::ListItem rows[3]{};
-  int listCount() const override { return continuePath.empty() ? 2 : 3; }
+  freeink::ui::ListItem rows[4]{};
+  int listCount() const override { return continuePath.empty() ? 3 : 4; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onBackButton() override {}

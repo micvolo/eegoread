@@ -671,3 +671,13 @@ STR_BOOK_PROGRESS_PERCENT: "Progress: %d%%"
 
 STR_CHAPTER_PAGE_POSITION: "Chapter: %d / %d pages"
 STR_CHAPTER_PAGES_UNKNOWN: "Chapter pages: unavailable"
+
+STR_SUDOKU: "Sudoku"
+STR_SUDOKU_NEW: "New"
+STR_SUDOKU_REPLACE: "Start a new puzzle? The saved game will be replaced."
+STR_SUDOKU_NOTES: "Notes"
+STR_SUDOKU_ERASE: "Erase"
+STR_SUDOKU_COMPLETE: "Completed"
+STR_SUDOKU_EXPERT: "Expert"
+STR_SUDOKU_CONFLICT: "Conflict"
+STR_SUDOKU_SAVE_FAILED: "Save failed"

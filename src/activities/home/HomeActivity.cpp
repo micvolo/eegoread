@@ -32,6 +32,8 @@ void HomeActivity::onEnter() {
   rows[libraryIndex].actionValue = libraryIndex;
   rows[libraryIndex + 1].label = tr(STR_FILE_TRANSFER);
   rows[libraryIndex + 1].actionValue = libraryIndex + 1;
+  rows[libraryIndex + 2].label = tr(STR_SUDOKU);
+  rows[libraryIndex + 2].actionValue = libraryIndex + 2;
   coverPath.clear();
   coverHeight = std::min(480, renderer.getScreenHeight() * 2 / 3);
   if (hasContinue) {
@@ -77,12 +79,14 @@ void HomeActivity::buildScreen(UiScreen& screen) {
   props.subtitleText.maxLines = 1;
   props.centerSingleLine = false;
   if (!continuePath.empty()) {
-    // Equal-height menu slots keep Library and File Transfer evenly spaced.
-    props.rowHeight = static_cast<int16_t>(std::max<int>(
-        props.rowHeight, screen.target().lineHeight(props.labelText.font) +
-                             screen.target().lineHeight(props.subtitleText.font) + 2 * std::max(0, padding)));
     const auto content = screen.contentRect();
-    const int menuHeight = props.count * props.rowHeight + (props.count - 1) * props.rowGap;
+    const int compactHeight =
+        std::max<int>(screen.target().lineHeight(props.labelText.font),
+                      screen.device().hasTouch ? std::max<int>(theme.minTouchSize, screen.device().minTouchSize)
+                                               : theme.listMinRowHeight);
+    const int bookHeight = screen.target().lineHeight(props.labelText.font) +
+                           (rows[0].subtitle ? screen.target().lineHeight(props.subtitleText.font) : 0);
+    const int menuHeight = props.count * compactHeight + std::max(0, bookHeight - compactHeight);
     const int gap = theme.spaceLg;
     const int imageHeight =
         std::max(0, std::min<int>(coverHeight, std::min(std::max(0, content.width - 2 * theme.listSidePadding) * 3 / 2,
@@ -113,8 +117,10 @@ void HomeActivity::activateIndex(int index) {
     activityManager.goToReader(continuePath);
   } else if (index == (continuePath.empty() ? 0 : 1)) {
     activityManager.goToLibrary();
-  } else {
+  } else if (index == (continuePath.empty() ? 1 : 2)) {
     activityManager.goToUsbDrive();
+  } else {
+    activityManager.goToSudoku();
   }
 }
 

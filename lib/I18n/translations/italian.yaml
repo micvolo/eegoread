@@ -667,3 +667,13 @@ STR_BOOK_PROGRESS_PERCENT: "Avanzamento: %d%%"
 
 STR_CHAPTER_PAGE_POSITION: "Capitolo: %d / %d pagine"
 STR_CHAPTER_PAGES_UNKNOWN: "Pagine capitolo: non disponibili"
+
+STR_SUDOKU: "Sudoku"
+STR_SUDOKU_NEW: "Nuova"
+STR_SUDOKU_REPLACE: "Iniziare una nuova partita? La partita salvata verrà sostituita."
+STR_SUDOKU_NOTES: "Appunti"
+STR_SUDOKU_ERASE: "Cancella"
+STR_SUDOKU_COMPLETE: "Completato"
+STR_SUDOKU_EXPERT: "Esperto"
+STR_SUDOKU_CONFLICT: "Conflitto"
+STR_SUDOKU_SAVE_FAILED: "Salvataggio fallito"

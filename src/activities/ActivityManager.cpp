@@ -30,6 +30,7 @@
 #include "reader/RemoteTurnGate.h"
 #include "settings/OpdsServerListActivity.h"
 #include "settings/SettingsListActivity.h"
+#include "sudoku/SudokuActivity.h"
 #include "util/BmpViewerActivity.h"
 #include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
@@ -279,6 +280,15 @@ void ActivityManager::goToSettings(const SettingsSection openSection) {
 
 void ActivityManager::goToFileBrowser(std::string path) {
   replaceActivity(std::make_unique<FileBrowserActivity>(renderer, mappedInput, std::move(path)));
+}
+
+void ActivityManager::goToSudoku() {
+  auto activity = makeUniqueNoThrow<SudokuActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: Sudoku activity (%u bytes)", static_cast<unsigned>(sizeof(SudokuActivity)));
+    return;
+  }
+  replaceActivity(std::move(activity));
 }
 
 void ActivityManager::goToLibrary() {

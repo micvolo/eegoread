@@ -804,7 +804,7 @@ void setup() {
       }
       break;
     case BootResume::Splash:
-      activityManager.goToBoot();
+      // The first Home/reader paint is the cold-boot presentation.
       break;
   }
 
@@ -847,8 +847,8 @@ void setup() {
     activityManager.goToReader(path, allowFastInitialReaderRefresh);
   }
 
-  if (resume == BootResume::Silent) {
-    // Block until the first paint physically completes. refreshDisplay()
+  if (resume == BootResume::Silent || resume == BootResume::Splash) {
+    // Without a splash, block until the first paint physically completes. refreshDisplay()
     // waits on the panel BUSY pin so when this returns the user can see the
     // new activity. Without the wait, an edge captured by gpio.update()
     // during boot dispatches against an invisible Home and the default
