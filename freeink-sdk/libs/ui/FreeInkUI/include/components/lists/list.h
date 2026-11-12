@@ -1,8 +1,9 @@
 #pragma once
 
-#include "../../FreeInkUICore.h"
-
 #include <atomic>
+
+#include "../../FreeInkUICore.h"
+#include "../text-selection.h"
 #if __has_include(<BoardConfig.h>)
 #include <BoardConfig.h>
 #endif
@@ -11,9 +12,9 @@ namespace freeink {
 namespace ui {
 
 struct ListItem {
-  const char *label = nullptr;
-  const char *subtitle = nullptr;
-  const char *value = nullptr;
+  const char* label = nullptr;
+  const char* subtitle = nullptr;
+  const char* value = nullptr;
   BitmapRef icon{};
   AssetRef iconAsset{};
   State state = StateNormal;
@@ -28,7 +29,9 @@ struct ListItem {
   bool toggleChecked = false;
   // Optional section heading drawn immediately before this selectable row.
   // It shares the row's logical index and interaction value.
-  const char *sectionHeading = nullptr;
+  const char* sectionHeading = nullptr;
+  // Add sectionGap above this row without a heading (skipped at the viewport top).
+  bool gapBefore = false;
   // Emphasize this label without changing row interactivity or list-wide bold text.
   bool bold = false;
 };
@@ -43,15 +46,15 @@ struct ListRevealAction {
 };
 
 enum class SelectionMarker : uint8_t {
-  None,      // selection shown by the row's selected BoxStyle
-  Underline, // thin line under the selected row's content
-  Triangle,  // right-pointing triangle at the selected row's left edge
-  EmDash, // leading horizontal selection marker
-  Bitmap, // caller-supplied glyph (markerBitmap/markerAsset) at the left edge
+  None,       // selection shown by the row's selected BoxStyle
+  Underline,  // thin line under the selected row's content
+  Triangle,   // right-pointing triangle at the selected row's left edge
+  EmDash,     // leading horizontal selection marker
+  Bitmap,     // caller-supplied glyph (markerBitmap/markerAsset) at the left edge
 };
 
 struct ListProps {
-  const ListItem *items = nullptr;
+  const ListItem* items = nullptr;
   uint16_t count = 0;
   // First absolute index items[0] corresponds to. Lets `items` be a small
   // window around the viewport instead of an array of all `count` entries —
@@ -80,8 +83,8 @@ struct ListProps {
   // viewport, never for the rest of `count`.
   // itemsWindowFirst/itemsWindowCount apply to the array path only and are
   // ignored when a provider is set.
-  void (*rowProvider)(void *ctx, uint16_t index, ListItem &item) = nullptr;
-  void *rowProviderCtx = nullptr;
+  void (*rowProvider)(void* ctx, uint16_t index, ListItem& item) = nullptr;
+  void* rowProviderCtx = nullptr;
   // First item index drawn at the top of the rect. The list is virtualized:
   // only the rows that fully fit inside the rect are laid out, drawn, and
   // registered for interaction. Use listVisibleRows()/listTopIndexFor() to
@@ -91,7 +94,7 @@ struct ListProps {
   ActionId action = NO_ACTION;
   uint16_t inputMask = InputDefault | InputPrev | InputNext;
   // Optional trailing action exposed for one row after a completed swipe.
-  const ListRevealAction *reveal = nullptr;
+  const ListRevealAction* reveal = nullptr;
   TextStyle labelText{};
   TextStyle subtitleText{};
   TextStyle valueText{};
@@ -118,6 +121,9 @@ struct ListProps {
   // short, secondary value (such as a file extension) can disable this to
   // use the full width remaining before the value.
   bool balanceWrappedLabelWithValue = true;
+  // Wrapped labels use the narrowest width that keeps their line count, so
+  // the lines come out even instead of a long line and a lone word.
+  bool balanceWrappedLines = true;
   // Switch geometry for ListItem::toggle rows (mirrors ToggleRowProps).
   // Colors derive from the row style's foreground so the switch stays legible
   // on inverted (selected) rows.
@@ -134,7 +140,7 @@ struct ListProps {
   // Inherit sentinels like rowGap/sidePadding: width -1 = theme (raw list()
   // falls back to 3); side 0xFF = theme (raw falls back to right).
   int16_t scrollIndicatorWidth = -1;
-  uint8_t scrollIndicatorSide = 0xFF; // 0 = right edge, 1 = left edge
+  uint8_t scrollIndicatorSide = 0xFF;  // 0 = right edge, 1 = left edge
   // Inward offset of the scroll track from the band edge (for panels recessed
   // behind a bezel). -1 = inherit the theme's listScrollInset.
   int16_t scrollIndicatorInset = -1;
@@ -161,10 +167,11 @@ struct ListProps {
   // Additional marker drawn on the selected row (the v1 theme Underline and
   // Triangle selection styles).
   SelectionMarker selectionMarker = SelectionMarker::None;
+  bool underlineActive = false;
   Paint markerPaint = Paint::solid(Color::Black);
-  int16_t markerInset = 0;     // x offset of the marker / underline start
-  int16_t markerThickness = 2; // underline thickness
-  bool underlineFitsText = false; // label width plus 4px on each side
+  int16_t markerInset = 0;         // x offset of the marker / underline start
+  int16_t markerThickness = 2;     // underline thickness
+  bool underlineFitsText = false;  // label width plus 4px on each side
   // Glyph for SelectionMarker::Bitmap, drawn vertically centered at the
   // selected row's left edge (markerInset offset). Direct bitmap wins;
   // otherwise the asset resolves through the frame's AssetResolver.
@@ -172,8 +179,8 @@ struct ListProps {
   AssetRef markerAsset{};
   // Section header rows (ListItem::isHeader).
   TextStyle headerText{};
-  int16_t headerRowHeight = 0; // 0 = headerText line height + underline gap
-  int16_t sectionGap = 16;     // extra padding above a non-first header
+  int16_t headerRowHeight = 0;  // 0 = headerText line height + underline gap
+  int16_t sectionGap = 16;      // extra padding above a non-first header
   bool headerUnderline = true;
   // Optional viewport-feedback channel: when set, list() reports the laid-out
   // viewport back to the nav (effective top, indexes that actually fit,
@@ -182,7 +189,7 @@ struct ListProps {
   // listVisibleRows() estimate; without feedback the selection can sit on a
   // never-drawn row and page jumps can skip rows entirely.
   // ListNav::syncToProps() wires this automatically.
-  ListNav *nav = nullptr;
+  ListNav* nav = nullptr;
   // Explicit vertical content padding. -1 preserves legacy row-height-derived
   // padding; non-negative values make rowHeight a minimum, growing to content.
   int16_t rowPaddingY = -1;
@@ -206,7 +213,7 @@ struct ListNav {
   std::atomic<int> selected{0};
   // Render-owned state below: use requests/inputPageRows() from input tasks.
   int top = 0;
-  int visibleRows = 1; // measured by syncToProps(); 1 until the first build
+  int visibleRows = 1;  // measured by syncToProps(); 1 until the first build
   std::atomic<bool> followOnBuild{true};
   // Indexes the last list() build actually laid out from top (0 = no build
   // yet). With variable-height rows this is the real page size, unlike the
@@ -230,8 +237,8 @@ struct ListNav {
 
   // Copies are for quiescent state (for example, initializing per-tab storage).
   ListNav() = default;
-  ListNav(const ListNav &other) { *this = other; }
-  ListNav &operator=(const ListNav &other) {
+  ListNav(const ListNav& other) { *this = other; }
+  ListNav& operator=(const ListNav& other) {
     selected.store(other.selected.load());
     top = other.top;
     visibleRows = other.visibleRows;
@@ -281,9 +288,7 @@ struct ListNav {
   }
 
   // Whether drawnRows describes a layout of `count` rows.
-  bool trusts(const int count) const {
-    return drawnRows > 0 && (drawnCount == 0 || drawnCount == count);
-  }
+  bool trusts(const int count) const { return drawnRows > 0 && (drawnCount == 0 || drawnCount == count); }
 
   // Real rows per page once a build has run; the fixed-height estimate before.
   // Unchecked: it trusts the last measurement whatever list it was taken on.
@@ -296,32 +301,24 @@ struct ListNav {
   // and in callers) must agree on this rule, or one of them scrolls to a
   // viewport another one refuses to draw. drawnCount 0 means "not recorded"
   // (a caller driving onListRendered() itself), which stays trusted.
-  int pageRowsFor(const int count) const {
-    return trusts(count) ? drawnRows : visibleRows;
-  }
-
+  int pageRowsFor(const int count) const { return trusts(count) ? drawnRows : visibleRows; }
 
   // Layout feedback from list(): the effective top it drew from, how many
   // indexes fit, and whether the frame's selection was among them. A pending
   // follow advances top towards that selection and requests a rebuild. Stop
   // if even a viewport starting at the selection cannot fit the row.
-  void onListRendered(const uint16_t effectiveTop, const int drawn,
-                      const bool selectedDrawn) {
+  void onListRendered(const uint16_t effectiveTop, const int drawn, const bool selectedDrawn) {
     top = effectiveTop;
     publishedPageRows_.store(drawn > 0 ? drawn : 1);
-    if (drawn > 0)
-      drawnRows = drawn;
-    if (!followPending)
-      return;
+    if (drawn > 0) drawnRows = drawn;
+    if (!followPending) return;
     if (selectedDrawn || layoutSelected_ < top || (drawn == 0 && layoutSelected_ == top)) {
       followPending = false;
       return;
     }
     int next = layoutSelected_ - (drawn > 0 ? drawn : 1) + 1;
-    if (next <= top)
-      next = top + 1;
-    if (next > layoutSelected_)
-      next = layoutSelected_;
+    if (next <= top) next = top + 1;
+    if (next > layoutSelected_) next = layoutSelected_;
     top = next;
     rebuildNeeded = true;
   }
@@ -339,18 +336,13 @@ struct ListNav {
   // holds fewer rows, and clamping to count - visibleRows would make the
   // tail rows unreachable (and fight onListRendered's follow correction).
   bool scrollBy(const int deltaRows, const int count) {
-    const int pageSize =
-        trusts(count) && drawnRows < visibleRows ? drawnRows : visibleRows;
+    const int pageSize = trusts(count) && drawnRows < visibleRows ? drawnRows : visibleRows;
     int maxTop = count - pageSize;
-    if (maxTop < 0)
-      maxTop = 0;
+    if (maxTop < 0) maxTop = 0;
     int next = top + deltaRows;
-    if (next > maxTop)
-      next = maxTop;
-    if (next < 0)
-      next = 0;
-    if (next == top)
-      return false;
+    if (next > maxTop) next = maxTop;
+    if (next < 0) next = 0;
+    if (next == top) return false;
     top = next;
     return true;
   }
@@ -360,11 +352,9 @@ struct ListNav {
   // focus sentinel in selected must translate before calling follow().
   void follow(const int count) {
     layoutSelected_ = selected.load();
-    followPending = true; // confirmed (or corrected) by onListRendered()
-    const uint16_t rows =
-        visibleRows > 0 ? static_cast<uint16_t>(visibleRows) : 1;
-    top = listTopIndexFor(static_cast<int16_t>(layoutSelected_),
-                          static_cast<uint16_t>(top < 0 ? 0 : top), rows,
+    followPending = true;  // confirmed (or corrected) by onListRendered()
+    const uint16_t rows = visibleRows > 0 ? static_cast<uint16_t>(visibleRows) : 1;
+    top = listTopIndexFor(static_cast<int16_t>(layoutSelected_), static_cast<uint16_t>(top < 0 ? 0 : top), rows,
                           static_cast<uint16_t>(count < 0 ? 0 : count));
   }
 
@@ -372,8 +362,7 @@ struct ListNav {
   // follow-on-build, clamp the viewport, and write selection/viewport into the
   // props. Call from the screen builder right before list(). selectionOffset
   // maps an input ring to rows (1 reserves index 0 for a tab bar).
-  void syncToProps(const Rect body, const int16_t rowHeight,
-                   const int16_t rowGap, const int count, ListProps &props,
+  void syncToProps(const Rect body, const int16_t rowHeight, const int16_t rowGap, const int count, ListProps& props,
                    const int selectionOffset = 0) {
     const uint16_t rows = listVisibleRows(body, rowHeight, rowGap);
     visibleRows = rows > 0 ? rows : 1;
@@ -392,51 +381,42 @@ struct ListNav {
       if (layoutSelected_ < 0) {
         top = 0;
       } else {
-        top = listTopIndexFor(static_cast<int16_t>(layoutSelected_),
-                             static_cast<uint16_t>(top < 0 ? 0 : top), rows,
-                             static_cast<uint16_t>(count < 0 ? 0 : count));
+        top = listTopIndexFor(static_cast<int16_t>(layoutSelected_), static_cast<uint16_t>(top < 0 ? 0 : top), rows,
+                              static_cast<uint16_t>(count < 0 ? 0 : count));
       }
     }
     const int scroll = pendingScroll_.exchange(0);
-    if (scroll != 0)
-      followPending = false;
+    if (scroll != 0) followPending = false;
     scrollBy(scroll, count);
     props.selectedIndex = static_cast<int16_t>(layoutSelected_);
     props.topIndex = static_cast<uint16_t>(top);
     props.nav = this;
   }
-private:
+
+ private:
   std::atomic<int> pendingScroll_{0};
   std::atomic<int> publishedPageRows_{1};
   int layoutSelected_ = 0;
 };
 
-inline void drawListScrollIndicator(DrawTarget &target, const Rect rect,
-                                    const uint32_t count,
-                                    const uint32_t visible,
-                                    const uint32_t top,
-                                    const int16_t width = 3,
-                                    const uint8_t side = 0,
+inline void drawListScrollIndicator(DrawTarget& target, const Rect rect, const uint32_t count, const uint32_t visible,
+                                    const uint32_t top, const int16_t width = 3, const uint8_t side = 0,
                                     const int16_t inset = 0) {
-  if (count <= visible || visible == 0 || width <= 0)
-    return;
+  if (count <= visible || visible == 0 || width <= 0) return;
 
   const bool left = side == 1;
-  const Rect track{left ? static_cast<int16_t>(rect.x + inset)
-                        : static_cast<int16_t>(rect.right() - width - inset),
+  const Rect track{left ? static_cast<int16_t>(rect.x + inset) : static_cast<int16_t>(rect.right() - width - inset),
                    rect.y, width, rect.height};
-  target.fill(track, Paint::dither(Color::LightGray));
-  int16_t thumbH = static_cast<int16_t>(
-      (static_cast<int32_t>(rect.height) * visible) / count);
-  if (thumbH < 12)
-    thumbH = 12;
+  // Hairline track: e-ink UI uses solid ink only, no dithered fills.
+  target.fill(Rect{static_cast<int16_t>(track.x + (width - 1) / 2), track.y, 1, track.height},
+              Paint::solid(Color::Black));
+  int16_t thumbH = static_cast<int16_t>((static_cast<int32_t>(rect.height) * visible) / count);
+  if (thumbH < 12) thumbH = 12;
   const uint32_t scrollRange = count - visible;
   const uint32_t clampedTop = top < scrollRange ? top : scrollRange;
-  const int16_t thumbY = static_cast<int16_t>(
-      track.y + (static_cast<int32_t>(track.height - thumbH) * clampedTop) /
-                    scrollRange);
-  target.fill(Rect{track.x, thumbY, track.width, thumbH},
-              Paint::solid(Color::Black));
+  const int16_t thumbY =
+      static_cast<int16_t>(track.y + (static_cast<int32_t>(track.height - thumbH) * clampedTop) / scrollRange);
+  target.fill(Rect{track.x, thumbY, track.width, thumbH}, Paint::solid(Color::Black));
 }
 
 // Geometry shared by full rows and previews. Widths are resolved before
@@ -450,19 +430,20 @@ struct ListRowLayout {
   uint8_t labelLines = 1;
 };
 
-inline ListRowLayout measureListRow(const DrawTarget &target, AssetResolver *assets,
-                                    const int16_t width, const ListProps &props,
-                                    const ListItem &item) {
+inline ListRowLayout measureListRow(const DrawTarget& target, AssetResolver* assets, const int16_t width,
+                                    const ListProps& props, const ListItem& item) {
   ListRowLayout result;
   const int16_t rowH = props.rowHeight > 0 ? props.rowHeight : 36;
   const int16_t sidePad = props.sidePadding < 0 ? 8 : props.sidePadding;
   TextStyle labelStyle = props.labelText;
-  labelStyle.bold = labelStyle.bold || item.bold;
+  labelStyle.bold =
+      labelStyle.bold || item.bold ||
+      (props.underlineActive && (hasState(item.state, StateChecked) || hasState(item.state, StateSelected) ||
+                                 (item.toggle && item.toggleChecked)));
   const int16_t labelLh = target.lineHeight(labelStyle.font);
   const BitmapRef icon = item.icon ? item.icon : resolveBitmap(assets, item.iconAsset);
   const int16_t iconSize = icon ? (props.iconSize > 0 ? props.iconSize : icon.width) : 0;
-  const int16_t contentWidth = static_cast<int16_t>(width - sidePad * 2 -
-                                                   (icon ? iconSize + props.textGap : 0));
+  const int16_t contentWidth = static_cast<int16_t>(width - sidePad * 2 - (icon ? iconSize + props.textGap : 0));
   result.labelWidth = contentWidth;
   if (item.toggle) {
     result.valueWidth = props.toggleWidth < 18 ? 18 : props.toggleWidth;
@@ -470,27 +451,31 @@ inline ListRowLayout measureListRow(const DrawTarget &target, AssetResolver *ass
     result.valueWidth = target.measureText(props.valueText.font, item.value, props.valueText).width;
   }
   if (item.toggle || item.value)
-    result.labelWidth = static_cast<int16_t>(result.labelWidth - result.valueWidth -
-                                            props.valueInset - props.textGap);
-  if (props.balanceWrappedLabelWithValue && labelStyle.maxLines > 1 &&
-      (item.toggle || item.value) && item.label &&
+    result.labelWidth = static_cast<int16_t>(result.labelWidth - result.valueWidth - props.valueInset - props.textGap);
+  if (props.balanceWrappedLabelWithValue && labelStyle.maxLines > 1 && (item.toggle || item.value) && item.label &&
       target.measureText(labelStyle.font, item.label, labelStyle).width > result.labelWidth) {
     const int16_t cap = static_cast<int16_t>(contentWidth * 3 / 5);
     if (result.labelWidth > cap) result.labelWidth = cap;
   }
   if (result.labelWidth < 0) result.labelWidth = 0;
   if (item.label && labelStyle.maxLines > 1 && labelLh > 0 && result.labelWidth > 0) {
-    const int16_t lines = static_cast<int16_t>(measureWrappedText(
-        target, item.label, labelStyle, result.labelWidth).height / labelLh);
-    if (lines > 1) result.labelLines = static_cast<uint8_t>(lines);
+    const int16_t lines =
+        static_cast<int16_t>(measureWrappedText(target, item.label, labelStyle, result.labelWidth).height / labelLh);
+    if (lines > 1) {
+      result.labelLines = static_cast<uint8_t>(lines);
+      // Even lines read better than a long line and a lone word.
+      if (props.balanceWrappedLines)
+        result.labelWidth = balancedWrapWidth(target, item.label, labelStyle, result.labelWidth);
+    }
   }
   const int16_t subLh = item.subtitle ? target.lineHeight(props.subtitleText.font) : 0;
   if (item.subtitle) {
     result.subtitleHeight = props.subtitleText.maxLines > 1
-        ? measureWrappedText(target, item.subtitle, props.subtitleText, contentWidth).height : subLh;
+                                ? measureWrappedText(target, item.subtitle, props.subtitleText, contentWidth).height
+                                : subLh;
   }
   const int16_t valueHeight = item.toggle ? (props.toggleHeight < 12 ? 12 : props.toggleHeight)
-      : (item.value ? target.lineHeight(props.valueText.font) : 0);
+                                          : (item.value ? target.lineHeight(props.valueText.font) : 0);
   const int16_t labelHeight = static_cast<int16_t>(labelLh * result.labelLines);
   result.labelHeight = labelHeight > valueHeight ? labelHeight : valueHeight;
   int16_t needed = rowH;
@@ -516,7 +501,8 @@ inline int listContentHeight(const DrawTarget& target, AssetResolver* assets, Re
   const int inset = props.rowInset > 0 ? props.rowInset : 0;
   int width = rect.width - 2 * inset;
   if (props.scrollIndicator && props.scrollIndicatorWidth > 0) {
-    const int strip = props.scrollIndicatorWidth + (props.scrollIndicatorInset > 0 ? props.scrollIndicatorInset : 0) + 2;
+    const int strip =
+        props.scrollIndicatorWidth + (props.scrollIndicatorInset > 0 ? props.scrollIndicatorInset : 0) + 2;
     if (inset < strip) width -= strip - inset;
   }
   if (width <= 0) return rect.height;
@@ -524,7 +510,8 @@ inline int listContentHeight(const DrawTarget& target, AssetResolver* assets, Re
   int height = 0;
   for (uint16_t i = 0; i < props.count && height < rect.height; ++i) {
     if (!props.rowProvider && (!props.items || i < props.itemsWindowFirst ||
-        (props.itemsWindowCount && i - props.itemsWindowFirst >= props.itemsWindowCount))) return rect.height;
+                               (props.itemsWindowCount && i - props.itemsWindowFirst >= props.itemsWindowCount)))
+      return rect.height;
     ListItem scratch;
     if (props.rowProvider) props.rowProvider(props.rowProviderCtx, i, scratch);
     const ListItem& item = props.rowProvider ? scratch : props.items[i - props.itemsWindowFirst];
@@ -532,7 +519,10 @@ inline int listContentHeight(const DrawTarget& target, AssetResolver* assets, Re
     if (item.isHeader) {
       height += headerH + (i ? props.sectionGap : 0);
     } else {
-      if (item.sectionHeading && item.sectionHeading[0]) height += headerH + gap + (i ? props.sectionGap : 0);
+      if (item.sectionHeading && item.sectionHeading[0])
+        height += headerH + gap + (i ? props.sectionGap : 0);
+      else if (item.gapBefore && i)
+        height += props.sectionGap;
       height += measureListRow(target, assets, static_cast<int16_t>(width), props, item).height;
     }
   }
@@ -540,17 +530,14 @@ inline int listContentHeight(const DrawTarget& target, AssetResolver* assets, Re
 }
 
 template <size_t MaxInteractions>
-void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
-  if ((!props.items && !props.rowProvider) || props.count == 0)
-    return;
+void list(Frame<MaxInteractions>& frame, Rect rect, const ListProps& props) {
+  if ((!props.items && !props.rowProvider) || props.count == 0) return;
   const int16_t rowH = props.rowHeight > 0 ? props.rowHeight : 36;
   const int16_t rowGap = props.rowGap < 0 ? 0 : props.rowGap;
   const int16_t sidePad = props.sidePadding < 0 ? 8 : props.sidePadding;
-  const int16_t scrollW =
-      props.scrollIndicatorWidth < 0 ? 3 : props.scrollIndicatorWidth;
+  const int16_t scrollW = props.scrollIndicatorWidth < 0 ? 3 : props.scrollIndicatorWidth;
   const bool scrollLeft = props.scrollIndicatorSide == 1;
-  const int16_t scrollInset =
-      props.scrollIndicatorInset < 0 ? 0 : props.scrollIndicatorInset;
+  const int16_t scrollInset = props.scrollIndicatorInset < 0 ? 0 : props.scrollIndicatorInset;
   const int16_t rowInset = props.rowInset < 0 ? 0 : props.rowInset;
   const uint16_t visible = listVisibleRows(rect, rowH, rowGap);
   // A nav-managed list reports how many indexes its last layout actually laid
@@ -562,8 +549,7 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
   // input, and the scroll indicator would never appear.
   // The measurement only speaks for the row set it was taken on, so a caller
   // that reloaded its data (same nav, new items) falls back to the estimate.
-  const bool measured =
-      props.nav != nullptr && props.nav->trusts(props.count);
+  const bool measured = props.nav != nullptr && props.nav->trusts(props.count);
   const bool measuredClip = measured && props.nav->drawnRows < props.count;
   const bool overflows = props.count > visible || measuredClip;
   // A nav-managed list always keeps the indicator's strip clear, whether or
@@ -575,18 +561,15 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
   // rows would not have had - and measuredClip then latches it.
   const bool reserveScrollStrip = overflows || props.nav != nullptr;
   uint16_t top = props.topIndex;
-  if (top > props.count - 1)
-    top = props.count - 1;
+  if (top > props.count - 1) top = props.count - 1;
   // Nav-managed lists (props.nav set) clamp their own viewport with the
   // MEASURED page size (ListNav::scrollBy / onListRendered). The fixed-height
   // clamp below would undo the nav's follow correction when wrapped rows fit
   // fewer than `visible`: the nav advances top, this clamp pulls it back, and
   // the last row(s) can never be drawn (the rebuild loop oscillates instead
   // of converging).
-  if (overflows && !props.nav && top > props.count - visible)
-    top = static_cast<uint16_t>(props.count - visible);
-  if (!overflows && !props.nav)
-    top = 0;
+  if (overflows && !props.nav && top > props.count - visible) top = static_cast<uint16_t>(props.count - visible);
+  if (!overflows && !props.nav) top = 0;
 
   Rect rowArea = rect;
   // Width the reserved strip took from the rows, 0 when none was taken.
@@ -602,20 +585,16 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
     if (rowInset < needed) {
       stripCut = static_cast<int16_t>(needed - rowInset);
       rowArea.width = static_cast<int16_t>(rowArea.width - stripCut);
-      if (scrollLeft)
-        rowArea.x = static_cast<int16_t>(rowArea.x + stripCut);
+      if (scrollLeft) rowArea.x = static_cast<int16_t>(rowArea.x + stripCut);
     }
-
   }
 
   // Cursor-based layout: section header rows are shorter than item rows, so
   // positions accumulate instead of multiplying a fixed stride.
   const int16_t headerLh = frame.target().lineHeight(props.headerText.font);
-  const int16_t headerH = props.headerRowHeight > 0
-                              ? props.headerRowHeight
-                              : static_cast<int16_t>(headerLh + 4);
+  const int16_t headerH = props.headerRowHeight > 0 ? props.headerRowHeight : static_cast<int16_t>(headerLh + 4);
   int16_t cursorY = rowArea.y;
-  uint16_t consumedIndexes = 0; // item AND header indexes laid out from top
+  uint16_t consumedIndexes = 0;  // item AND header indexes laid out from top
   bool selectedDrawn = false;
   bool previousWasRow = false;
   for (uint16_t i = top; i < props.count; ++i) {
@@ -623,86 +602,73 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
     // dereferences `item`, so checking after it would require callers that
     // virtualize their data to provide one extra, otherwise out-of-window row.
     if (cursorY >= rowArea.bottom() ||
-        (!props.rowProvider &&
-         (i < props.itemsWindowFirst ||
-          (props.itemsWindowCount > 0 &&
-           i - props.itemsWindowFirst >= props.itemsWindowCount))))
+        (!props.rowProvider && (i < props.itemsWindowFirst ||
+                                (props.itemsWindowCount > 0 && i - props.itemsWindowFirst >= props.itemsWindowCount))))
       break;
     // One reused stack slot on the provider path; the array path keeps its
     // zero-copy reference.
     ListItem scratch;
-    if (props.rowProvider)
-      props.rowProvider(props.rowProviderCtx, i, scratch);
-    const ListItem &item =
-        props.rowProvider ? scratch : props.items[i - props.itemsWindowFirst];
+    if (props.rowProvider) props.rowProvider(props.rowProviderCtx, i, scratch);
+    const ListItem& item = props.rowProvider ? scratch : props.items[i - props.itemsWindowFirst];
     if (item.isHeader) {
       previousWasRow = false;
       const int16_t pad = i != top ? props.sectionGap : 0;
-      if (static_cast<int16_t>(cursorY + pad + headerH) > rowArea.bottom())
-        break;
+      if (static_cast<int16_t>(cursorY + pad + headerH) > rowArea.bottom()) break;
       ++consumedIndexes;
       cursorY = static_cast<int16_t>(cursorY + pad);
       Rect headerRow{static_cast<int16_t>(rowArea.x + sidePad), cursorY,
-                     static_cast<int16_t>(rowArea.width - sidePad * 2),
-                     headerLh};
+                     static_cast<int16_t>(rowArea.width - sidePad * 2), headerLh};
       frame.target().text(headerRow, item.label, props.headerText);
       if (props.headerUnderline) {
-        frame.target().fill(Rect{headerRow.x,
-                                 static_cast<int16_t>(cursorY + headerLh + 2),
-                                 headerRow.width, 1},
+        frame.target().fill(Rect{headerRow.x, static_cast<int16_t>(cursorY + headerLh + 2), headerRow.width, 1},
                             Paint::solid(props.headerText.color));
       }
       cursorY = static_cast<int16_t>(cursorY + headerH + rowGap);
       continue;
     }
     TextStyle labelStyle = props.labelText;
-    labelStyle.bold = labelStyle.bold || item.bold;
-    const ListRowLayout layout = measureListRow(frame.target(), frame.assets(),
-                                                 rowArea.width, props, item);
+    labelStyle.bold =
+        labelStyle.bold || item.bold ||
+        (props.underlineActive && (hasState(item.state, StateChecked) || hasState(item.state, StateSelected) ||
+                                   (item.toggle && item.toggleChecked)));
+    const ListRowLayout layout = measureListRow(frame.target(), frame.assets(), rowArea.width, props, item);
     const int16_t itemH = layout.height;
     const int16_t subH = layout.subtitleHeight;
     const bool hasSectionHeading = item.sectionHeading != nullptr && item.sectionHeading[0] != '\0';
-    const int16_t sectionPad = hasSectionHeading && i != top ? props.sectionGap : 0;
-    const int16_t sectionH =
-        hasSectionHeading ? static_cast<int16_t>(sectionPad + headerH + rowGap) : 0;
+    const int16_t sectionPad = (hasSectionHeading || item.gapBefore) && i != top ? props.sectionGap : 0;
+    const int16_t sectionH = hasSectionHeading ? static_cast<int16_t>(sectionPad + headerH + rowGap) : sectionPad;
     const bool partial = cursorY + sectionH + itemH > rowArea.bottom();
     const Rect previousClip = frame.target().clipRect();
     if (partial) {
       // Clip the entire next section block, including its heading. Requiring
       // book text below that heading can hide all of the available preview.
       // Exclude decorative section padding from the minimum visible content.
-      if (!props.partialTrailingRow ||
-          rowArea.bottom() - cursorY - sectionPad < props.partialTrailingMinHeight)
-        break;
+      if (!props.partialTrailingRow || rowArea.bottom() - cursorY - sectionPad < props.partialTrailingMinHeight) break;
       const int16_t left = rowArea.x > previousClip.x ? rowArea.x : previousClip.x;
       const int16_t upper = rowArea.y > previousClip.y ? rowArea.y : previousClip.y;
       const int16_t right = rowArea.right() < previousClip.right() ? rowArea.right() : previousClip.right();
       const int16_t bottom = rowArea.bottom() < previousClip.bottom() ? rowArea.bottom() : previousClip.bottom();
-      if (!frame.target().setClipRect(Rect{left, upper, static_cast<int16_t>(right - left),
-                                          static_cast<int16_t>(bottom - upper)}))
+      if (!frame.target().setClipRect(
+              Rect{left, upper, static_cast<int16_t>(right - left), static_cast<int16_t>(bottom - upper)}))
         break;
     }
+    cursorY = static_cast<int16_t>(cursorY + sectionPad);
     if (hasSectionHeading) {
-      cursorY = static_cast<int16_t>(cursorY + sectionPad);
       Rect headerRow{static_cast<int16_t>(rowArea.x + sidePad), cursorY,
-                     static_cast<int16_t>(rowArea.width - sidePad * 2),
-                     headerLh};
+                     static_cast<int16_t>(rowArea.width - sidePad * 2), headerLh};
       frame.target().text(headerRow, item.sectionHeading, props.headerText);
       if (props.headerUnderline) {
-        frame.target().fill(Rect{headerRow.x,
-                                 static_cast<int16_t>(cursorY + headerLh + 2),
-                                 headerRow.width, 1},
+        frame.target().fill(Rect{headerRow.x, static_cast<int16_t>(cursorY + headerLh + 2), headerRow.width, 1},
                             Paint::solid(props.headerText.color));
       }
       cursorY = static_cast<int16_t>(cursorY + headerH + rowGap);
     }
     if (!partial) {
       ++consumedIndexes;
-      if (props.selectedIndex == static_cast<int16_t>(i))
-        selectedDrawn = true;
+      if (props.selectedIndex == static_cast<int16_t>(i)) selectedDrawn = true;
     }
     Rect row{rowArea.x, cursorY, rowArea.width, itemH};
-    if (previousWasRow && !hasSectionHeading && props.separatorPaint.kind != PaintKind::None &&
+    if (previousWasRow && sectionH == 0 && props.separatorPaint.kind != PaintKind::None &&
         rowArea.width > sidePad * 2) {
       frame.target().fill(
           Rect{static_cast<int16_t>(rowArea.x + sidePad), static_cast<int16_t>(row.y - (rowGap > 1 ? rowGap / 2 : 1)),
@@ -714,15 +680,11 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
     if (props.hugContents && item.label) {
       // Hug-content rows shrink to the label width plus padding so the
       // selection pill wraps the text instead of spanning the rect.
-      const int16_t labelW =
-          frame.target()
-              .measureText(labelStyle.font, item.label, labelStyle)
-              .width;
+      const int16_t labelW = frame.target().measureText(labelStyle.font, item.label, labelStyle).width;
       const int16_t hugW = static_cast<int16_t>(labelW + sidePad * 2);
-      if (hugW < row.width)
-        row.width = hugW;
+      if (hugW < row.width) row.width = hugW;
     }
-    const ListRevealAction *reveal = props.reveal;
+    const ListRevealAction* reveal = props.reveal;
 #if defined(FREEINK_CAP_TOUCH) && !FREEINK_CAP_TOUCH
     constexpr bool revealed = false;
 #else
@@ -730,35 +692,26 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
 #endif
     Rect actionRect{};
     if (revealed) {
-      const int16_t actionW = reveal->width < row.width / 2
-                                  ? reveal->width
-                                  : static_cast<int16_t>(row.width / 2);
-      actionRect = Rect{static_cast<int16_t>(row.right() - actionW), row.y,
-                        actionW, row.height};
+      const int16_t actionW = reveal->width < row.width / 2 ? reveal->width : static_cast<int16_t>(row.width / 2);
+      actionRect = Rect{static_cast<int16_t>(row.right() - actionW), row.y, actionW, row.height};
     }
-    State state = partial ? static_cast<State>(item.state & ~(StateSelected | StateFocused | StateActive))
-                          : item.state;
-    if (!partial && props.selectedIndex == static_cast<int16_t>(i))
-      state |= StateSelected;
-    if (!item.enabled)
-      state |= StateDisabled;
+    State state = partial ? static_cast<State>(item.state & ~(StateSelected | StateFocused | StateActive)) : item.state;
+    if (!partial && props.selectedIndex == static_cast<int16_t>(i)) state |= StateSelected;
+    if (!item.enabled) state |= StateDisabled;
     if (!partial && props.action != NO_ACTION && item.enabled) {
       // item.enabled controls interactivity; a StateDisabled carried in
       // item.state is visual-only dimming and must not block touch routing
       // (findTouch skips disabled interactions).
-      const State hitState = static_cast<State>(
-          static_cast<int>(state) & ~static_cast<int>(StateDisabled));
+      const State hitState = static_cast<State>(static_cast<int>(state) & ~static_cast<int>(StateDisabled));
       // A reserved strip with no indicator in it is empty screen, so the row
       // stays touchable across it: a nav list that fits would otherwise lose
       // a band at the edge that no longer snaps back (ensureMinTouchRect only
       // closes gaps under EDGE_SNAP_PX). Hugging rows keep their own width,
       // and so does a drag-masked row, whose position maps through this rect.
       Rect hitRow = row;
-      if (!overflows && stripCut > 0 && !props.hugContents &&
-          !acceptsInput(props.inputMask, InputDrag)) {
+      if (!overflows && stripCut > 0 && !props.hugContents && !acceptsInput(props.inputMask, InputDrag)) {
         hitRow.width = static_cast<int16_t>(hitRow.width + stripCut);
-        if (scrollLeft)
-          hitRow.x = static_cast<int16_t>(hitRow.x - stripCut);
+        if (scrollLeft) hitRow.x = static_cast<int16_t>(hitRow.x - stripCut);
       }
       Rect hit = ensureMinTouchRect(hitRow, frame.device().minTouchSize, frame.screen());
       // Vertical expansion must not turn the next row's preview into a hit on
@@ -768,21 +721,15 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
         hit.height = row.height;
       }
       frame.hit(hit, props.action, item.actionValue, props.inputMask, hitState);
-      if (revealed)
-        frame.hit(actionRect, reveal->action, item.actionValue,
-                  InputTouch, StateNormal);
+      if (revealed) frame.hit(actionRect, reveal->action, item.actionValue, InputTouch, StateNormal);
     }
-    if (!partial)
-      state = frame.stateFor(props.action, item.actionValue, state);
-    StyleSet styles =
-        props.rowStyles.unset() ? defaultListRowStyles() : props.rowStyles;
-    if (props.rowRadius > 0)
-      setStyleRadius(styles, props.rowRadius);
-    const BoxStyle &style = styles.resolve(state);
+    if (!partial) state = frame.stateFor(props.action, item.actionValue, state);
+    StyleSet styles = props.rowStyles.unset() ? defaultListRowStyles() : props.rowStyles;
+    if (props.rowRadius > 0) setStyleRadius(styles, props.rowRadius);
+    const BoxStyle& style = styles.resolve(state);
     frame.target().fill(row, style.background, style.radius, style.corners);
     if (style.border.kind != PaintKind::None && style.borderWidth > 0) {
-      frame.target().stroke(row, style.border, style.borderWidth, style.radius,
-                            style.corners);
+      frame.target().stroke(row, style.border, style.borderWidth, style.radius, style.corners);
     }
 
     Rect content = row.inset(Insets{0, sidePad, 0, sidePad});
@@ -798,38 +745,31 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
     // or its single line height, or 0 without a subtitle.
     Rect band = content;
     if (item.subtitle) {
-      int16_t bandTop = static_cast<int16_t>(
-          content.y + (content.height - labelBlockH - subH) / 2);
-      if (bandTop < content.y)
-        bandTop = content.y;
+      int16_t bandTop = static_cast<int16_t>(content.y + (content.height - labelBlockH - subH) / 2);
+      if (bandTop < content.y) bandTop = content.y;
       band = Rect{content.x, bandTop, content.width, labelBlockH};
     }
 
-    const BitmapRef icon =
-        item.icon ? item.icon : resolveBitmap(frame.assets(), item.iconAsset);
+    // Icon and focus dash follow the label's first line, so a wrapped label
+    // hangs below them like a list item in print.
+    const int16_t firstLineCenter =
+        static_cast<int16_t>(band.y + (band.height - labelBlockH) / 2 + frame.target().lineHeight(labelStyle.font) / 2);
+    const BitmapRef icon = item.icon ? item.icon : resolveBitmap(frame.assets(), item.iconAsset);
     if (icon) {
-      const int16_t iconSize = props.iconSize > 0
-                                   ? props.iconSize
-                                   : static_cast<int16_t>(icon.width);
+      const int16_t iconSize = props.iconSize > 0 ? props.iconSize : static_cast<int16_t>(icon.width);
       // Centered on the full row content, not the title band: with a subtitle
       // the icon belongs to the label+subtitle block as a whole. RTL mirrors
       // the icon to the row's trailing (right) edge, matching
       // BaseTheme::drawList's "title anchored right" convention, and shrinks
       // content from that side instead so the label/value slots below
       // reflow to the left of it.
-      const int16_t iconX = props.rtl
-          ? static_cast<int16_t>(content.x + content.width - iconSize)
-          : content.x;
-      Rect iconRect{
-          iconX,
-          static_cast<int16_t>(content.y + (content.height - iconSize) / 2),
-          iconSize, iconSize};
-      frame.target().bitmap(iconRect, icon, BitmapMode::Contain,
-                            style.foreground);
-      if (!props.rtl)
-        content.x = static_cast<int16_t>(content.x + iconSize + props.textGap);
-      content.width =
-          static_cast<int16_t>(content.width - iconSize - props.textGap);
+      const int16_t iconX = props.rtl ? static_cast<int16_t>(content.x + content.width - iconSize) : content.x;
+      const int16_t iconY = layout.labelLines > 1 ? static_cast<int16_t>(firstLineCenter - iconSize / 2)
+                                                  : static_cast<int16_t>(content.y + (content.height - iconSize) / 2);
+      Rect iconRect{iconX, iconY, iconSize, iconSize};
+      frame.target().bitmap(iconRect, icon, BitmapMode::Contain, style.foreground);
+      if (!props.rtl) content.x = static_cast<int16_t>(content.x + iconSize + props.textGap);
+      content.width = static_cast<int16_t>(content.width - iconSize - props.textGap);
       band.x = content.x;
       band.width = content.width;
     }
@@ -842,12 +782,9 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
     if (item.toggle) {
       const int16_t togW = props.toggleWidth < 18 ? 18 : props.toggleWidth;
       const int16_t togH = props.toggleHeight < 12 ? 12 : props.toggleHeight;
-      const int16_t togX = props.rtl
-          ? static_cast<int16_t>(band.x + props.valueInset)
-          : static_cast<int16_t>(band.x + band.width - togW - props.valueInset);
-      Rect toggleRect{
-          togX,
-          static_cast<int16_t>(band.y + (band.height - togH) / 2), togW, togH};
+      const int16_t togX = props.rtl ? static_cast<int16_t>(band.x + props.valueInset)
+                                     : static_cast<int16_t>(band.x + band.width - togW - props.valueInset);
+      Rect toggleRect{togX, static_cast<int16_t>(band.y + (band.height - togH) / 2), togW, togH};
       // The switch draws in row-foreground ink with the foreground's opposite
       // as "paper", so it inverts along with the row when selected.
       const Paint fg = style.foreground;
@@ -886,89 +823,79 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
       TextStyle valueStyle = textStyleWithForeground(props.valueText, style.foreground);
       valueStyle.align = props.rtl ? TextAlign::Left : TextAlign::Right;
       const int16_t valueW = layout.valueWidth;
-      const int16_t valueX = props.rtl
-          ? static_cast<int16_t>(band.x + props.valueInset)
-          : static_cast<int16_t>(band.x + availW - valueW - props.valueInset);
+      const int16_t valueX = props.rtl ? static_cast<int16_t>(band.x + props.valueInset)
+                                       : static_cast<int16_t>(band.x + availW - valueW - props.valueInset);
       Rect valueRect{valueX, band.y, valueW, band.height};
       frame.target().text(valueRect, item.value, valueStyle);
-      availW = static_cast<int16_t>(availW - valueW - props.valueInset -
-                                    props.textGap);
-      if (props.rtl)
-        labelX = static_cast<int16_t>(band.x + band.width - availW);
+      availW = static_cast<int16_t>(availW - valueW - props.valueInset - props.textGap);
+      if (props.rtl) labelX = static_cast<int16_t>(band.x + band.width - availW);
     }
 
+    // A balanced wrap may be narrower than the slot; centered labels stay
+    // centered in the slot.
+    if (props.centerSingleLine && !props.rtl && layout.labelWidth < availW)
+      labelX = static_cast<int16_t>(labelX + (availW - layout.labelWidth) / 2);
     availW = layout.labelWidth;
-    if (props.rtl)
-      labelX = static_cast<int16_t>(band.right() - availW);
+    if (props.rtl) labelX = static_cast<int16_t>(band.right() - availW);
 
-    if (props.rtl && !props.centerSingleLine)
-      labelStyle.align = TextAlign::Right;
+    if (props.rtl && !props.centerSingleLine) labelStyle.align = TextAlign::Right;
     if (item.subtitle) {
-      frame.target().text(Rect{labelX, band.y, availW, band.height}, item.label,
-                          labelStyle);
-      frame.target().text(
-          Rect{content.x, static_cast<int16_t>(band.y + band.height),
-               content.width, subH},
-          item.subtitle,
-          textStyleWithForeground(props.subtitleText, style.foreground));
+      frame.target().text(Rect{labelX, band.y, availW, band.height}, item.label, labelStyle);
+      frame.target().text(Rect{content.x, static_cast<int16_t>(band.y + band.height), content.width, subH},
+                          item.subtitle, textStyleWithForeground(props.subtitleText, style.foreground));
     } else {
-      if (props.centerSingleLine)
-        labelStyle.align = TextAlign::Center;
-      frame.target().text(Rect{labelX, band.y, availW, band.height}, item.label,
-                          labelStyle);
+      if (props.centerSingleLine) labelStyle.align = TextAlign::Center;
+      frame.target().text(Rect{labelX, band.y, availW, band.height}, item.label, labelStyle);
     }
 
-    if (!partial && props.selectedIndex == static_cast<int16_t>(i) &&
-        props.selectionMarker != SelectionMarker::None) {
+    if (props.underlineActive && !partial &&
+        (hasState(item.state, StateChecked) || hasState(item.state, StateSelected) ||
+         (item.toggle && item.toggleChecked)))
+      drawTextUnderline(frame.target(), Rect{labelX, band.y, availW, band.height}, item.label, labelStyle);
+
+    if (!partial && props.selectedIndex == static_cast<int16_t>(i) && props.selectionMarker != SelectionMarker::None) {
       if (props.selectionMarker == SelectionMarker::Underline) {
         // RTL mirrors which edge carries markerInset's extra gap, matching
         // the label's own trailing/leading swap above.
-        int16_t underlineX = props.rtl
-            ? static_cast<int16_t>(row.x + sidePad)
-            : static_cast<int16_t>(row.x + sidePad + props.markerInset);
+        int16_t underlineX = props.rtl ? static_cast<int16_t>(row.x + sidePad)
+                                       : static_cast<int16_t>(row.x + sidePad + props.markerInset);
         int16_t underlineWidth = static_cast<int16_t>(row.width - sidePad * 2 - props.markerInset);
         if (props.underlineFitsText && item.label && availW > 0) {
           const int16_t textWidth = measureWrappedText(frame.target(), item.label, labelStyle, availW).width;
           int textX = labelX;
-          if (labelStyle.align == TextAlign::Center) textX += (availW - textWidth) / 2;
-          else if (labelStyle.align == TextAlign::Right) textX += availW - textWidth;
+          if (labelStyle.align == TextAlign::Center)
+            textX += (availW - textWidth) / 2;
+          else if (labelStyle.align == TextAlign::Right)
+            textX += availW - textWidth;
           underlineX = static_cast<int16_t>(textX - 4 > row.x ? textX - 4 : row.x);
           const int right = textX + textWidth + 4 < row.right() ? textX + textWidth + 4 : row.right();
           underlineWidth = static_cast<int16_t>(right - underlineX);
         }
-        frame.target().fill(
-            Rect{underlineX,
-                 static_cast<int16_t>(row.bottom() - props.markerThickness),
-                 underlineWidth,
-                 props.markerThickness},
-            props.markerPaint);
+        frame.target().fill(Rect{underlineX, static_cast<int16_t>(row.bottom() - props.markerThickness), underlineWidth,
+                                 props.markerThickness},
+                            props.markerPaint);
       } else if (props.selectionMarker == SelectionMarker::Bitmap) {
         const BitmapRef marker =
-            props.markerBitmap
-                ? props.markerBitmap
-                : resolveBitmap(frame.assets(), props.markerAsset);
+            props.markerBitmap ? props.markerBitmap : resolveBitmap(frame.assets(), props.markerAsset);
         if (marker) {
-          frame.target().bitmap(
-              Rect{static_cast<int16_t>(row.x + props.markerInset),
-                   static_cast<int16_t>(row.y +
-                                        (row.height - marker.height) / 2),
-                   static_cast<int16_t>(marker.width),
-                   static_cast<int16_t>(marker.height)},
-              marker, BitmapMode::Contain, props.markerPaint);
+          frame.target().bitmap(Rect{static_cast<int16_t>(row.x + props.markerInset),
+                                     static_cast<int16_t>(row.y + (row.height - marker.height) / 2),
+                                     static_cast<int16_t>(marker.width), static_cast<int16_t>(marker.height)},
+                                marker, BitmapMode::Contain, props.markerPaint);
         }
       } else if (props.selectionMarker == SelectionMarker::EmDash) {
-        const int16_t tx = static_cast<int16_t>(row.x + props.markerInset);
-        const int16_t cy = static_cast<int16_t>(band.y + (band.height - 2) / 2);
-        frame.target().fill(Rect{tx, cy, 16, 2}, props.markerPaint);
+        const int16_t inset =
+            props.markerInset > 0 ? props.markerInset : (sidePad > EM_DASH_ADVANCE ? sidePad - EM_DASH_ADVANCE : 0);
+        const int16_t tx = static_cast<int16_t>(row.x + inset);
+        drawEmDash(frame.target(), tx, layout.labelLines > 1 ? firstLineCenter : band.y + band.height / 2,
+                   props.markerPaint);
       } else {
         // 12x18 right-pointing triangle, vertically centered — the v1 theme
         // Triangle selection marker geometry.
         const int16_t tx = static_cast<int16_t>(row.x + props.markerInset);
         const int16_t cy = static_cast<int16_t>(row.y + row.height / 2);
-        frame.target().triangle(Point{tx, static_cast<int16_t>(cy - 9)},
-                                Point{tx, static_cast<int16_t>(cy + 9)},
-                                Point{static_cast<int16_t>(tx + 12), cy},
-                                props.markerPaint);
+        frame.target().triangle(Point{tx, static_cast<int16_t>(cy - 9)}, Point{tx, static_cast<int16_t>(cy + 9)},
+                                Point{static_cast<int16_t>(tx + 12), cy}, props.markerPaint);
       }
     }
     if (revealed) {
@@ -978,7 +905,7 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
       frame.target().stroke(button, Paint::solid(Color::Black), 1, props.rowRadius);
       if (reveal->icon)
         frame.target().bitmap(centeredRect(button, Size{static_cast<int16_t>(reveal->icon.width),
-                                                       static_cast<int16_t>(reveal->icon.height)}),
+                                                        static_cast<int16_t>(reveal->icon.height)}),
                               reveal->icon, BitmapMode::Contain, Paint::solid(Color::Black));
     }
     // A preview uses the same row geometry and paint path, clipped at the fold.
@@ -988,19 +915,16 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
     }
   }
 
-  if (props.scrollIndicator && consumedIndexes > 0 &&
-      (top > 0 || consumedIndexes < props.count)) {
-    drawListScrollIndicator(frame.target(), rect, props.count, consumedIndexes, top,
-                            scrollW, scrollLeft ? 1 : 0, scrollInset);
+  if (props.scrollIndicator && consumedIndexes > 0 && (top > 0 || consumedIndexes < props.count)) {
+    drawListScrollIndicator(frame.target(), rect, props.count, consumedIndexes, top, scrollW, scrollLeft ? 1 : 0,
+                            scrollInset);
   }
 
   if (props.nav) {
     props.nav->onListRendered(top, consumedIndexes, selectedDrawn);
-    if (consumedIndexes > 0)
-      props.nav->drawnCount = props.count;
+    if (consumedIndexes > 0) props.nav->drawnCount = props.count;
   }
-
 }
 
-} // namespace ui
-} // namespace freeink
+}  // namespace ui
+}  // namespace freeink

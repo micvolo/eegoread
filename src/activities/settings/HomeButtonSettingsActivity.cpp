@@ -23,6 +23,7 @@ void HomeButtonSettingsActivity::activateIndex(int index) {
                      SETTINGS.*field = static_cast<uint8_t>(selected);
                      SETTINGS.saveToFile();
                    });
+  optionPopup.markCurrentChoice();
   requestUpdate();
 }
 

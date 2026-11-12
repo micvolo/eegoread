@@ -36,10 +36,12 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   int windowCount = 0;
   void refreshTocWindow(int start);
 
-  // Total TOC items count
-  int listCount() const override { return epub ? epub->getTocItemsCount() : 0; }
+  int infoCount = 0;
+  std::string infoLabels[5];
+  int listCount() const override { return epub ? infoCount + epub->getTocItemsCount() : 0; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
+  void navigateButtons() override;
   // Back cancels with a result and Confirm activates on RELEASE here, and a
   // missing epub swallows everything past Back.
   bool handleButtons() override;

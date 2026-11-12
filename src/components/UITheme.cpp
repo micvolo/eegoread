@@ -80,6 +80,7 @@ const ThemeMetrics& UITheme::getMetrics() const {
     adjustedMetrics = *currentMetrics;
     adjustedMetrics.topPadding = 0;
     adjustedMetrics.headerHeight = 80;
+    adjustedMetrics.popupCornerRadius = 18;
     if (touch) {
       adjustedMetrics.buttonHintsHeight = 0;
     }

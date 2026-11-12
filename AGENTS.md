@@ -1,74 +1,47 @@
-# CrossPoint Reader agent guide
+# eegoread
 
-CrossPoint Reader is open-source e-reader firmware for Xteink and other FreeInk-supported devices. Its mission is a lightweight, high-performance reading experience focused on EPUB rendering. The X3/X4's ESP32-C3 remains the resource baseline: roughly 380 KB usable RAM, no PSRAM, and a single framebuffer sized for the selected panel. Other board profiles have different CPUs, display sizes, input, and memory capabilities; check the selected profile before assuming them.
+Personal EEGO A4 firmware and a host simulator of the same application.
+Read [README.md](README.md), [scope](SCOPE.md) and the
+[interface manual](docs/brand-manual.md) for the current product.
+Only `eego_a4` is supported: ESP32-S3, 16 MB flash, 8 MB PSRAM, 768 x 552 e-ink.
+No upstream merge compatibility or additional board builds are required.
 
-## FreeInk SDK
+## Work and verification
 
-The [FreeInk SDK](freeink-sdk/) supplies the board profiles, hardware drivers,
-and shared UI components. Before adding an API or device-specific code, check
-the firmware HAL and the SDK source vendored in this repository.
-Use the [SDK documentation](freeink-sdk/docs/README.md) and
-[FreeInk SDK index](https://freeink.org/llms.txt) to find the relevant contract.
-The SDK sources are tracked directly; Lucide icons remain an external submodule.
+- Check `uname -s`, branch, remotes and status before changing files.
+- Preserve existing user work. Check actual callers before removing code.
+- Use installed tools and caches; `.venv/bin/pio run` builds the firmware.
+- `sim/run.sh` runs real application code; its HTTP input/screenshot API is in
+  [sim/README.md](sim/README.md). Prefer it for fast UI checks.
+- Use `./bin/clang-format-fix -g`, relevant host tests and the final firmware build.
+- Log long build output outside tracked sources. Never claim hardware checks
+  from simulator results; timing, power, ghosting and ESP32 heaps are not modeled.
+- Use [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) for firmware or
+  build changes. Four independent read-only review axes are required. Reviewers
+  inspect recorded evidence only; the main agent owns edits and verification.
+- Explain concrete behavior and maintenance tradeoffs. Recognize acceptance
+  already given for the same design; do not repeatedly ask for permission.
+- Commit/push only when authorized. The personal destination is
+  `https://github.com/micvolo/eegoread.git`, branch `main`. Never publish upstream
+  or open a PR. No assistant co-author trailers.
 
-## Start here
+## Code contracts
 
-At session start, run `uname -s`, `git branch --show-current`, `git remote -v`, and `git status --short`. Integration work targets `develop`.
+- C++20, no exceptions. Keep comments short and repository prose in plain English.
+- Firmware accesses hardware/storage through `lib/hal/`. All SD handles and their
+  lifetime operations use the existing storage mutex; USB Drive owns the card
+  exclusively until restart.
+- Preserve framebuffer ownership, input routing and activity cleanup. Account
+  for internal RAM and PSRAM separately; measure performance claims on hardware.
+- Keep the existing XML safety flags, dependency pins, build patches and licenses.
+- Keep books, NVS settings, credentials, build caches and firmware dumps untracked.
+- Detailed rules are under `.agents/rules/`; load only the relevant sections.
+  Embedded dependency sources live in `freeink-sdk/`, not a separate repository.
 
-Act as a senior embedded C++ engineer. Base claims on repository evidence: cite the paths and line numbers that justify a proposed change. Explain the mechanism behind performance or memory claims and justify every new heap allocation. For every fix, tell the human how to verify it.
+## Device access
 
-First inspect the relevant code and current behavior to establish whether a change is needed. Before adding an API, setting, task, persistent state, driver change, or scheduling dependency, tie it to the human requirement and check existing mechanisms. Identify unexplained scope inherited from a stash or branch.
-
-Use the table to find guidance for the decisions being changed. Read relevant sections, not every file associated with a touched subsystem. Load implementation skills when implementation is needed and `firmware-handoff` at final handoff. Reuse guidance already in context unless it changed or a concrete question requires another read.
-
-| Decision being changed | Relevant guidance |
-| --- | --- |
-| Routine builds or host setup | [existing environment](.agents/rules/environment.md#build-in-an-existing-environment) |
-| Personal build flags or ports | [local overrides](.agents/rules/environment.md#platformiolocalini-personal-overrides) |
-| Allocation size/failure, buffer or cache lifetime, hot-path containers, or hardware limits | [hardware-resources.md](.agents/rules/hardware-resources.md); use `heap-discipline` for allocation decisions |
-| Hardware/storage access, rendering contracts, input ownership, or SDK boundaries | [HAL contracts](.agents/rules/architecture-hal.md#hardware-abstraction-layer-hal) and relevant sections of `hal-and-abstractions` |
-| Build flags, dependencies, or board profiles | [build environment and flags](.agents/rules/architecture-hal.md#build-environment) |
-| C or C++ implementation | [coding conventions](.agents/rules/coding-standards.md#naming-conventions); consult the relevant pitfall/allocation section and use `control-flow-clarity` for state modeling |
-| Lists, controls, touch routing, or layout | [shared UI](.agents/rules/ui-activities.md#shared-ui-and-input) and [orientation](.agents/rules/ui-activities.md#orientation-aware-logic) |
-| Input edges or activity/popup transitions | [input ownership](.agents/rules/ui-activities.md#input-frames-and-ownership) and its transition/verification sections |
-| Activity resources or worker tasks | [activity lifecycle](.agents/rules/ui-activities.md#activity-lifecycle-and-memory-management) and [workers](.agents/rules/ui-activities.md#freertos-task-guidelines) |
-| Runtime font discovery, rendering, or cache lifetime | [font ownership](.agents/rules/ui-activities.md#runtime-fonts-and-cache-ownership) |
-| Plugin, service, web endpoint, or protected-book contracts | [service contracts](.agents/rules/architecture-hal.md#service-and-plugin-contracts) and the linked contract that applies |
-| Builds, formatting, or verification | [testing workflow](.agents/rules/testing-debugging.md#testing-and-verification-workflow) and [compact build output](.agents/rules/testing-debugging.md#compact-build-output) |
-| Crashes, CI, or serial measurements | [crash diagnosis](.agents/rules/testing-debugging.md#debugging-crashes) or the matching CI/serial section |
-| Branch creation, merges, commits, or publication | [git-workflow.md](.agents/rules/git-workflow.md) |
-| User-facing strings or language metadata | [translation workflow](.agents/rules/generated-files-cache.md#translation-workflow) |
-| Generated HTML/i18n or font assets | [generated sources](.agents/rules/generated-files-cache.md#files-generated-by-build-scripts) or [font generation](.agents/rules/generated-files-cache.md#font-generation) |
-| Cache formats, layout persistence, or invalidation | [versioning](.agents/rules/generated-files-cache.md#cache-file-format-versioning) and [invalidation](.agents/rules/generated-files-cache.md#cache-invalidation-rules) |
-| New features, activities, settings, libraries, or dependencies | `SCOPE.md` and the `scope-discipline` skill |
-| Restructuring, extraction, or separating unrelated cleanup | the `refactor-for-review` skill |
-
-Repository-local skills live under `.agents/skills/`. Their descriptions identify specific procedures to use when needed; a keyword match alone does not require loading a skill.
-
-## Human ownership
-
-A PR is a long-term maintenance commitment. Working code is not enough: prefer the simplest design that meets the real requirement, fits `SCOPE.md`, and can be understood and maintained by its human owner.
-
-Fully autonomous end-to-end agents are forbidden. Review subagents inspect code,
-diffs, history, and recorded checks only. The main agent owns verification:
-reviewers may not write files (including temporary diagnostics), run tests/builds,
-commit, publish, deploy, or flash.
-
-The human must write PR descriptions; agents may give concise factual notes and test
-results, never ready-to-paste PR prose. Creating/amending local commits requires
-explicit human approval. Push only on an explicit human instruction to push;
-edit/commit approval does not authorize it. Never open or close a PR.
-
-Repository-facing prose: use plain English for non-native readers and standard
-technical terms when clearest. Code comments must be short and useful after merge; follow the
-[comment rules](.agents/rules/coding-standards.md#comment-style).
-
-## Mandatory firmware handoff
-
-For every logical change that can affect shipped firmware or its build—including C/C++, build configuration, partitions, code-generation sources, translations, and release scripts—the main agent must complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) before declaring the work ready or making an approved local commit. That skill owns the required checks, four independent reviews, bounded follow-up, and explicit human acceptance of behavior, architecture, and maintenance ownership.
-
-Read-only inquiries, audits, and reviewers do not run implementation handoff. Pure tests, diagnostics, documentation, and host-only Python scripts use a lighter review unless they alter firmware output or its build. Hardware testing remains the human's responsibility and is required before a PR is opened.
-
-## Personal EEGO USB workflow
-
-The owner authorizes ejecting the identified EEGO reader volume from macOS when needed for flashing. Before concluding the reader is disconnected because no serial port appears, check external disks and mounted volumes: USB Drive mode exposes storage instead of a serial port. Finish pending file operations, identify the reader disk unambiguously, eject only that disk with `diskutil eject`, then wait for restart and check USB Serial/JTAG ports again. Never eject unrelated disks. Continue the already authorized flash when the reader becomes available.
+When serial is absent, check mounted external disks before concluding the reader
+is disconnected: USB Drive mode exposes storage. The owner authorizes ejecting
+only the identified EEGO volume after file operations finish, then waiting for
+restart and continuing an already authorized flash. Never eject unrelated disks.
+Hardware checks are the human's responsibility.

@@ -244,6 +244,7 @@ void SettingsActivity::toggleSelectedSetting() {
                          rebuildSettings();
                          applyUiSettingChange(valuePtr);
                        });
+      optionPopup.markCurrentChoice();
       requestUpdate();
       return;
     }
@@ -263,10 +264,12 @@ void SettingsActivity::toggleSelectedSetting() {
       };
       if (!setting.enumStringValues.empty()) {
         optionPopup.show(setting.nameId, setting.enumStringValues, cur, std::move(onSelect));
+        optionPopup.markCurrentChoice();
       } else {
         const auto enumLabels = setting.enumLabels();
         optionPopup.show(setting.nameId, enumLabels.data(), static_cast<int>(enumLabels.size()), cur,
                          std::move(onSelect));
+        optionPopup.markCurrentChoice();
       }
       requestUpdate();
       return;
@@ -378,9 +381,8 @@ void SettingsActivity::toggleSelectedSetting() {
                                });
         break;
       case SettingAction::Plugins: {
-        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED, StrId::STR_CANCEL};
-        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
-          if (idx == 2) return;
+        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED};
+        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 2, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
           SETTINGS.pluginsEnabled = idx == 0 ? 1 : 0;
           // Turning plugins on brings back a dismissed Plugin Hub install row.
           if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;
@@ -389,6 +391,7 @@ void SettingsActivity::toggleSelectedSetting() {
           pluginevents::refreshSubscriptions();
           rebuildSettings();
         });
+        optionPopup.markCurrentChoice();
         requestUpdate();
         return;
       }

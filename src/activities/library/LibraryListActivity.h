@@ -46,7 +46,6 @@ class LibraryListActivity final : public UiTabListActivity {
   bool canSwipeDelete(int index) const override { return !groupsCollapsed && index >= 0 && index < listCount(); }
   void swipeDelete(int index) override;
 #endif
-  bool plainTabLabels() const override { return true; }
   int tabCount() const override;
   int activeTab() const override;
   const char* tabLabel(int index) const override;

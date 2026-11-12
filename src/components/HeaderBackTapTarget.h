@@ -23,6 +23,16 @@ inline void set(const int newX, const int newY, const int newW, const int newH) 
 
 inline void clear() { w = 0; }
 
+// The title beside the arrow goes back too: one band from the arrow through
+// the title text, capped at half the header so right-side actions stay free.
+inline void setWithTitle(const int arrowX, const int arrowY, const int arrowSize, const int titleWidth,
+                         const int bandWidth) {
+  constexpr int TITLE_GAP = 16;  // arrow-to-title spacing plus a little slack
+  const int width = arrowSize + (titleWidth > 0 ? TITLE_GAP + titleWidth : 0);
+  set(arrowX, arrowY, width < bandWidth / 2 ? width : (bandWidth / 2 > arrowSize ? bandWidth / 2 : arrowSize),
+      arrowSize);
+}
+
 inline bool containsUnpadded(const int tx, const int ty) {
   return w > 0 && tx >= x && tx < x + w && ty >= y && ty < y + h;
 }

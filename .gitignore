@@ -17,6 +17,10 @@ build
 /.cache
 .history/
 /.venv
+/.venv-*/
+*.log
+/firmware/
+/backups/
 *.local*
 *.cpfont
 lib/EpdFont/scripts/downloaded_fonts/

@@ -106,6 +106,7 @@ void KOReaderSettingsActivity::activateIndex(const int index) {
                        KOREADER_STORE.setServerType(static_cast<KOReaderServerType>(selected));
                        KOREADER_STORE.saveToFile();
                      });
+    optionPopup.markCurrentChoice();
     requestUpdate();
   } else if (index == IDX_CUSTOM_HEADER_1 || index == IDX_CUSTOM_HEADER_2) {
     // Single "Name: Value" line, parsed on save.

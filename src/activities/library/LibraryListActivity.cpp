@@ -74,11 +74,7 @@ const char* tabLabelFor(const int tab) {
 }  // namespace
 
 LibraryListActivity::LibraryListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-    : UiTabListActivity("Library", renderer, mappedInput, true) {
-  // Three short tab labels: a full-slot pill would stretch across a third of
-  // the screen, so cap it at the label plus padding (slots stay put).
-  tabPillMaxPad = 16;
-}
+    : UiTabListActivity("Library", renderer, mappedInput, true) {}
 
 void LibraryListActivity::onEnter() {
   // One lock across the base lifecycle AND the data phase: the base onEnter
@@ -839,7 +835,13 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   props.labelText = screen.theme().bodyText;
-  props.labelText.maxLines = 1;
+  props.labelText.maxLines = 2;  // brand manual: long labels wrap
+  // Author under the title in the small label font, as on Home.
+  props.subtitleText = screen.theme().smallText;
+  props.subtitleText.font = fui::GfxRendererTarget::FONT_LABEL;
+  props.subtitleText.bold = false;
+  props.subtitleText.align = fui::TextAlign::Left;
+  props.subtitleText.maxLines = 1;
   // Breathing room between rows; the dense theme default packs the two-line
   // rows edge-to-edge.
   props.rowGap = std::max<int16_t>(screen.theme().listRowGap, 6);
@@ -971,6 +973,14 @@ void LibraryListActivity::buildHeader(UiScreen& screen) {
                                                          frameRect.width, static_cast<int16_t>(metrics.headerHeight)},
                                                header);
   fui::header(screen.frame(), band, header);
+  if (mappedInput.hasTouch() && header.title) {
+    // The title beside the arrow goes back too (brand manual §5). Registered
+    // after the header so it wins over the header's own band.
+    const int titleWidth = screen.target().measureText(header.titleText.font, header.title, header.titleText).width;
+    const int width = std::min<int>(band.width / 2, header.leadingSize + 16 + titleWidth);
+    screen.frame().hit(fui::Rect{band.x, band.y, static_cast<int16_t>(width), band.height}, ACTION_BACK, 0,
+                       fui::InputTouch);
+  }
 }
 
 void LibraryListActivity::buildScreen(UiScreen& screen) {

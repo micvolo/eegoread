@@ -19,7 +19,9 @@ class HomeCoverCache {
   void prepare();
   void invalidate();
   void invalidate(size_t index);
-  bool paint(freeink::ui::Rect rect, size_t index, const std::string& path, bool fitArtwork = false);
+  // title/author label the fallback art when the thumbnail is missing.
+  bool paint(freeink::ui::Rect rect, size_t index, const std::string& path, bool fitArtwork = false,
+             const char* title = nullptr, const char* author = nullptr);
 
  private:
   struct CachedCover {

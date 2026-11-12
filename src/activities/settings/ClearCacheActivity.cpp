@@ -14,9 +14,9 @@ void ClearCacheActivity::onEnter() {
   Activity::onEnter();
 
   state = WARNING;
-  const char* options[] = {tr(STR_CANCEL), tr(STR_CLEAR_BUTTON)};
-  confirmPopup.showMessage(tr(STR_CLEAR_READING_CACHE), tr(STR_CLEAR_CACHE_WARNING_2), options, 2, 0, [this](int idx) {
-    if (idx == 1) {
+  const char* options[] = {tr(STR_CLEAR_BUTTON)};
+  confirmPopup.showMessage(tr(STR_CLEAR_READING_CACHE), tr(STR_CLEAR_CACHE_WARNING_2), options, 1, 0, [this](int idx) {
+    if (idx == 0) {
       beginClear();
     }
   });

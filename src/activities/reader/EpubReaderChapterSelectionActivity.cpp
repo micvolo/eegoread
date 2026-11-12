@@ -39,10 +39,24 @@ void EpubReaderChapterSelectionActivity::onEnter() {
     return;
   }
 
-  // Start with the current chapter at the top of the viewport; the first
-  // screen build pulls the viewport to it (ListNav follow-on-build) and
-  // materializes the row window there (refreshTocWindow in buildScreen).
-  nav.selected = currentTocIndex;
+  // Book information rows sit above the chapters and are never selectable.
+  infoCount = 0;
+  if (bookInfo) {
+    // The title is the header; the rows start with the author.
+    if (!epub->getAuthor().empty()) infoLabels[infoCount++] = epub->getAuthor();
+    char summary[128];
+    snprintf(summary, sizeof(summary), tr(STR_BOOK_PROGRESS_PERCENT), bookInfo->progressPercent);
+    infoLabels[infoCount++] = summary;
+    if (bookInfo->chapterPages > 0) {
+      snprintf(summary, sizeof(summary), tr(STR_CHAPTER_PAGE_POSITION), bookInfo->currentPage, bookInfo->chapterPages);
+      infoLabels[infoCount++] = summary;
+    }
+    if (bookInfo->estimatedBookPages > 0) {
+      snprintf(summary, sizeof(summary), tr(STR_BOOK_ESTIMATED_PAGES), bookInfo->estimatedBookPages);
+      infoLabels[infoCount++] = summary;
+    }
+  }
+  nav.selected = infoCount + currentTocIndex;
 }
 
 // Materialize the ListItem/label window starting at `start` (clamped). TOC
@@ -59,12 +73,19 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
 
   windowCount = total - clamped < TOC_WINDOW ? total - clamped : TOC_WINDOW;
   for (int i = 0; i < windowCount; i++) {
-    const auto tocItem = epub->getTocItem(clamped + i);
-    std::string indent(tocItem.level > 0 ? (tocItem.level - 1) * 2 : 0, ' ');
-    windowLabels[i] = indent + tocItem.title;
+    const int index = clamped + i;
     fui::ListItem item;
+    if (index < infoCount) {
+      windowLabels[i] = infoLabels[index];
+      item.enabled = false;
+    } else {
+      const auto tocItem = epub->getTocItem(index - infoCount);
+      std::string indent(tocItem.level > 0 ? (tocItem.level - 1) * 2 : 0, ' ');
+      windowLabels[i] = indent + tocItem.title;
+      item.gapBefore = index == infoCount && infoCount > 0;
+    }
     item.label = windowLabels[i].c_str();
-    item.actionValue = static_cast<int16_t>(clamped + i);
+    item.actionValue = static_cast<int16_t>(index);
     windowItems[i] = item;
   }
   windowStart = clamped;
@@ -83,14 +104,14 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
 }
 
 void EpubReaderChapterSelectionActivity::activateIndex(const int index) {
-  if (index < 0 || index >= listCount()) {
+  if (index < infoCount || index >= listCount()) {
     return;
   }
   // The activated row leaves this screen (finish); a lingering flash would gray
   // an unrelated element on the next render.
   app.clearTapFlash();
   nav.selected = index;
-  const auto tocItem = epub->getTocItem(index);
+  const auto tocItem = epub->getTocItem(index - infoCount);
   if (tocItem.spineIndex == -1) {
     ActivityResult result;
     result.isCancelled = true;
@@ -100,6 +121,23 @@ void EpubReaderChapterSelectionActivity::activateIndex(const int index) {
     setResult(ChapterResult{tocItem.spineIndex, tocItem.anchor});
     finish();
   }
+}
+
+void EpubReaderChapterSelectionActivity::navigateButtons() {
+  // Walk only the chapter rows; information rows above them stay inert.
+  const int chapters = listCount() - infoCount;
+  if (chapters <= 0) return;
+  const auto chapter = [this] { return activeNav().selected - infoCount; };
+  buttonNavigator.onNextPress(
+      [this, chapters, chapter] { moveSelectionTo(infoCount + ButtonNavigator::nextIndex(chapter(), chapters)); });
+  buttonNavigator.onPreviousPress(
+      [this, chapters, chapter] { moveSelectionTo(infoCount + ButtonNavigator::previousIndex(chapter(), chapters)); });
+  buttonNavigator.onNextContinuous([this, chapters, chapter] {
+    moveSelectionTo(infoCount + ButtonNavigator::nextPageIndex(chapter(), chapters, activeNav().inputPageRows()));
+  });
+  buttonNavigator.onPreviousContinuous([this, chapters, chapter] {
+    moveSelectionTo(infoCount + ButtonNavigator::previousPageIndex(chapter(), chapters, activeNav().inputPageRows()));
+  });
 }
 
 bool EpubReaderChapterSelectionActivity::handleButtons() {
@@ -136,32 +174,6 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   if (!epub) {
     return;
   }
-  if (bookInfo) {
-    auto detail = screen.theme().smallText;
-    detail.align = fui::TextAlign::Left;
-    const int16_t lineHeight = screen.target().lineHeight(detail.font);
-    const int16_t pad = screen.theme().listSidePadding;
-    const auto line = [&](const char* text) {
-      screen.target().text(screen.takeTop(lineHeight).inset(fui::Insets{0, pad, 0, pad}), text, detail);
-    };
-    if (!epub->getAuthor().empty()) line(epub->getAuthor().c_str());
-    char summary[128];
-    if (!epub->getLanguage().empty()) {
-      snprintf(summary, sizeof(summary), "%s: %s", tr(STR_LANGUAGE), epub->getLanguage().c_str());
-      line(summary);
-    }
-    snprintf(summary, sizeof(summary), tr(STR_BOOK_PROGRESS_PERCENT), bookInfo->progressPercent);
-    line(summary);
-    if (bookInfo->chapterPages > 0) {
-      snprintf(summary, sizeof(summary), tr(STR_CHAPTER_PAGE_POSITION), bookInfo->currentPage, bookInfo->chapterPages);
-      line(summary);
-    }
-    if (bookInfo->estimatedBookPages > 0) {
-      snprintf(summary, sizeof(summary), tr(STR_BOOK_ESTIMATED_PAGES), bookInfo->estimatedBookPages);
-      line(summary);
-    }
-    screen.spacer(screen.theme().spaceMd);
-  }
   if (listCount() == 0) {
     screen.centeredText(tr(STR_NO_CHAPTERS), screen.theme().bodyText);
     return;
@@ -171,17 +183,21 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
+  // Book facts and chapters are separate groups: a double section gap.
+  props.sectionGap = static_cast<int16_t>(screen.theme().spaceLg * 2);
   syncListViewport(screen, props);
   // Materialize the row window for the final viewport (syncListViewport just
   // applied follow/clamping to nav.top) and hand list() the window with its
   // absolute base index.
   refreshTocWindow(nav.top);
   props.items = windowItems;
+  props.itemsWindowCount = static_cast<uint16_t>(windowCount);
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
   screen.list(props);
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
-                 bookInfo && epub ? epub->getTitle().c_str() : tr(STR_SELECT_CHAPTER));
+  // The book's own title names this screen.
+  const char* title = epub && !epub->getTitle().empty() ? epub->getTitle().c_str() : tr(STR_SELECT_CHAPTER);
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), title);
 }

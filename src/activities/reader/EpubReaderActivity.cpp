@@ -2545,6 +2545,7 @@ void EpubReaderActivity::showTextRowPopup(const int row) {
         SETTINGS.fontPointSize = sizes[idx];
         applyTextSettingLive();
       });
+      overlayPopup.markCurrentChoice();
       break;
     }
     case 2:
@@ -2553,6 +2554,7 @@ void EpubReaderActivity::showTextRowPopup(const int row) {
                           SETTINGS.lineSpacing = static_cast<uint8_t>(idx);
                           applyTextSettingLive();
                         });
+      overlayPopup.markCurrentChoice();
       break;
     case 3:
       overlayPopup.show(StrId::STR_PARA_ALIGNMENT, kAlignIds, static_cast<int>(std::size(kAlignIds)),
@@ -2560,6 +2562,7 @@ void EpubReaderActivity::showTextRowPopup(const int row) {
                           SETTINGS.paragraphAlignment = static_cast<uint8_t>(idx);
                           applyTextSettingLive();
                         });
+      overlayPopup.markCurrentChoice();
       break;
     default:
       return;
@@ -3131,6 +3134,7 @@ void EpubReaderActivity::activateMoreRow(int row) {
                           discardOverlayPage();
                           requestUpdate();
                         });
+      overlayPopup.markCurrentChoice();
       paintOverlayPopup();
       return;
     }
@@ -3143,6 +3147,7 @@ void EpubReaderActivity::activateMoreRow(int row) {
         autoTurnOption = idx;
         toggleAutoPageTurn(static_cast<uint8_t>(idx));
       });
+      overlayPopup.markCurrentChoice();
       paintOverlayPopup();
       return;
     }

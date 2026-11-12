@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "I18n.h"
 #include "RecentBooksStore.h"
@@ -27,8 +28,9 @@
 #include "fontIds.h"
 
 void BaseTheme::setCheckboxRow(freeink::ui::ListItem& item, const bool checked) {
-  item.value = nullptr;
-  item.toggle = true;
+  // On/off is a plain value, not a switch or box (brand manual: toggles).
+  item.value = checked ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
+  item.toggle = false;
   item.toggleChecked = checked;
 }
 
@@ -132,17 +134,51 @@ void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const bo
   fillBatteryIcon(renderer, iconRect, percentage);
 }
 
-void BaseTheme::drawCoverPlaceholder(const GfxRenderer& renderer, Rect rect) {
+void BaseTheme::drawCoverPlaceholder(const GfxRenderer& renderer, Rect rect, const char* title, const char* author) {
   if (rect.width <= 0 || rect.height <= 0) return;
-  const int topHeight = rect.height / 3;
+  // A printed title page: paper, a hairline inner border, centered title and
+  // author. Solid ink only, so it matches the rest of the e-ink UI.
   renderer.fillRect(rect.x, rect.y, rect.width, rect.height, false);
-  renderer.fillRect(rect.x, rect.y + topHeight, rect.width, rect.height - topHeight, true);
   renderer.drawRect(rect.x, rect.y, rect.width, rect.height, true);
-  constexpr int ICON_SIZE = 32;
-  if (rect.width >= ICON_SIZE + 4 && topHeight >= ICON_SIZE + 4) {
-    const int insetX = std::min(24, (rect.width - ICON_SIZE) / 2);
-    const int insetY = std::min(24, (topHeight - ICON_SIZE) / 2);
-    renderer.drawIcon(CoverIcon, rect.x + insetX, rect.y + insetY, ICON_SIZE);
+  const int inset = std::max(4, std::min(rect.width, rect.height) / 16);
+  if (rect.width > 4 * inset && rect.height > 4 * inset) {
+    renderer.drawRect(rect.x + inset, rect.y + inset, rect.width - 2 * inset, rect.height - 2 * inset, true);
+  }
+  const int textWidth = rect.width - 4 * inset;
+  const bool hasTitle = title && *title;
+  if (!hasTitle || textWidth < 48) {
+    constexpr int ICON_SIZE = 32;
+    if (rect.width >= ICON_SIZE + 4 && rect.height >= ICON_SIZE + 4) {
+      renderer.drawIcon(CoverIcon, rect.x + (rect.width - ICON_SIZE) / 2, rect.y + (rect.height - ICON_SIZE) / 2,
+                        ICON_SIZE);
+    }
+    return;
+  }
+  const bool hasAuthor = author && *author;
+  const auto titleLines = renderer.wrappedText(UI_12_FONT_ID, title, textWidth, 4, EpdFontFamily::BOLD);
+  const auto authorLines =
+      hasAuthor ? renderer.wrappedText(UI_10_FONT_ID, author, textWidth, 2) : std::vector<std::string>{};
+  const int titleLine = renderer.getLineHeight(UI_12_FONT_ID);
+  const int authorLine = renderer.getLineHeight(UI_10_FONT_ID);
+  const int ruleGap = authorLines.empty() ? 0 : titleLine / 2;
+  const int total = static_cast<int>(titleLines.size()) * titleLine +
+                    (authorLines.empty() ? 0 : 2 * ruleGap + static_cast<int>(authorLines.size()) * authorLine);
+  // Optical center sits a little above the geometric one.
+  int y = rect.y + std::max(2 * inset, (rect.height - total) * 2 / 5);
+  const int centerX = rect.x + rect.width / 2;
+  for (const auto& line : titleLines) {
+    const int w = renderer.getTextWidth(UI_12_FONT_ID, line.c_str(), EpdFontFamily::BOLD);
+    renderer.drawText(UI_12_FONT_ID, centerX - w / 2, y, line.c_str(), true, EpdFontFamily::BOLD);
+    y += titleLine;
+  }
+  if (authorLines.empty()) return;
+  constexpr int RULE_WIDTH = 24;
+  renderer.fillRect(centerX - RULE_WIDTH / 2, y + ruleGap - 1, RULE_WIDTH, 1);
+  y += 2 * ruleGap;
+  for (const auto& line : authorLines) {
+    const int w = renderer.getTextWidth(UI_10_FONT_ID, line.c_str());
+    renderer.drawText(UI_10_FONT_ID, centerX - w / 2, y, line.c_str());
+    y += authorLine;
   }
 }
 
@@ -422,13 +458,17 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
   if (showBackButton) {
     props.leadingIcon = fui::bitmapFromIcon(icon_header_back_32);
     props.leadingAction = 1;  // any non-NO_ACTION id: paints the button, routing is via HeaderBackTapTarget
-    HeaderBackTapTarget::set(band.x + 4, band.y + 4 + props.actionOffsetY, backBtnSize, backBtnSize);
   } else {
     HeaderBackTapTarget::clear();
   }
   props.borderEdges = fui::EdgeBottom;
   props.titleText = tokens.titleText;
   props.titleText.align = tokens.headerTitleAlign;
+  if (showBackButton) {
+    const int titleWidth = ui.target.measureText(props.titleText.font, title, props.titleText).width;
+    HeaderBackTapTarget::setWithTitle(band.x + 4, band.y + 4 + props.actionOffsetY, backBtnSize, titleWidth,
+                                      band.width);
+  }
   props.subtitleText = tokens.smallText;
   props.styles = tokens.popup;
   props.sidePadding = tokens.headerSidePadding;
@@ -732,14 +772,22 @@ Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message) cons
   const int visibleWidth = std::max(1, w - left - right);
   const auto lines = renderer.wrappedText(SMALL_FONT_ID, message, std::max(1, visibleWidth - marginX * 2), 2);
   const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-  const int h =
-      std::min(renderer.getScreenHeight(), lineHeight * std::max(1, static_cast<int>(lines.size())) + 16 + bottom);
+  // Center the ink, not the line box: the visible block runs from the first
+  // line's cap height to the last baseline, with equal paper above and below.
+  constexpr int PADDING_Y = 14;  // also leaves room for the progress bar below
+  const int ascender = renderer.getFontAscenderSize(SMALL_FONT_ID);
+  const int capHeight = ascender * 7 / 10;
+  const int lineCount = std::max(1, static_cast<int>(lines.size()));
+  const int inkHeight = (lineCount - 1) * lineHeight + capHeight;
+  const int h = std::min(renderer.getScreenHeight(), inkHeight + 2 * PADDING_Y + bottom);
   const int x = 0;
   const int y = renderer.getScreenHeight() - h;
   renderer.fillRect(x, y, w, h, true);
+  const int firstBaseline = y + PADDING_Y + capHeight;
   for (size_t i = 0; i < lines.size(); ++i) {
     const int textX = left + (visibleWidth - renderer.getTextWidth(SMALL_FONT_ID, lines[i].c_str())) / 2;
-    renderer.drawText(SMALL_FONT_ID, textX, y + 4 + i * lineHeight, lines[i].c_str(), false);
+    renderer.drawText(SMALL_FONT_ID, textX, firstBaseline + static_cast<int>(i) * lineHeight - ascender,
+                      lines[i].c_str(), false);
   }
   renderer.displayBuffer();
   return Rect{x, y, w, h};

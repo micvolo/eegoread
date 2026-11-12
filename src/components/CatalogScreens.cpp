@@ -42,7 +42,9 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
     // and a tap flash (never cleared, since no handler owns this action)
     // renders the same as the resting state instead of sticking.
     header.leadingStyles = fui::plainStyles(fui::Paint::solid(fui::Color::Black));
-    HeaderBackTapTarget::set(band.x + 4, band.y + 4 + header.actionOffsetY, header.leadingSize, header.leadingSize);
+    const int titleWidth = title ? screen.target().measureText(theme.titleText.font, title, theme.titleText).width : 0;
+    HeaderBackTapTarget::setWithTitle(band.x + 4, band.y + 4 + header.actionOffsetY, header.leadingSize, titleWidth,
+                                      band.width);
   }
   if (trailingIcon && trailingAction != fui::NO_ACTION) {
     header.trailingIcon = trailingIcon;

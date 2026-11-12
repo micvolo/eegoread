@@ -1,5 +1,8 @@
 # Web Server Guide
 
+Inherited technical reference: eegoread's Home File Transfer action opens USB
+Drive directly. The network menus described here are not the personal Home flow.
+
 This guide explains how to use CrossPoint Reader's built-in web server for file
 transfer, device settings, Wi-Fi/OPDS management, and SD-card font management.
 
@@ -167,7 +170,7 @@ Endpoint details are documented in [webserver-endpoints.md](./webserver-endpoint
 
 ## Related Documentation
 
-- [User Guide](../USER_GUIDE.md)
+- [User Guide](../README.md)
 - [Webserver Endpoints](./webserver-endpoints.md)
 - [SD Card Fonts](./sd-card-fonts.md)
 - [Troubleshooting](./troubleshooting.md)

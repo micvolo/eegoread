@@ -27,6 +27,9 @@ void HomeActivity::onEnter() {
                               : tr(STR_LIBRARY);
   rows[0].subtitle = hasContinue && !currentBook.author.empty() ? currentBook.author.c_str() : nullptr;
   rows[0].actionValue = 0;
+  // The current book is its own group; the menu starts after a section gap.
+  for (auto& row : rows) row.gapBefore = false;
+  rows[1].gapBefore = hasContinue;
   const int libraryIndex = hasContinue ? 1 : 0;
   rows[libraryIndex].label = tr(STR_LIBRARY);
   rows[libraryIndex].actionValue = libraryIndex;
@@ -34,6 +37,8 @@ void HomeActivity::onEnter() {
   rows[libraryIndex + 1].actionValue = libraryIndex + 1;
   rows[libraryIndex + 2].label = tr(STR_SUDOKU);
   rows[libraryIndex + 2].actionValue = libraryIndex + 2;
+  rows[libraryIndex + 3].label = tr(STR_CHESS);
+  rows[libraryIndex + 3].actionValue = libraryIndex + 3;
   coverPath.clear();
   coverHeight = std::min(480, renderer.getScreenHeight() * 2 / 3);
   if (hasContinue) {
@@ -69,7 +74,7 @@ void HomeActivity::buildScreen(UiScreen& screen) {
     props.rowGap = std::max<int>(props.rowGap, theme.listTouchRowGap);
   }
   props.labelText = theme.bodyText;
-  props.labelText.bold = true;
+  props.labelText.bold = false;
   props.labelText.align = fui::TextAlign::Left;
   props.labelText.maxLines = 1;
   props.subtitleText = theme.smallText;
@@ -86,7 +91,8 @@ void HomeActivity::buildScreen(UiScreen& screen) {
                                                : theme.listMinRowHeight);
     const int bookHeight = screen.target().lineHeight(props.labelText.font) +
                            (rows[0].subtitle ? screen.target().lineHeight(props.subtitleText.font) : 0);
-    const int menuHeight = props.count * compactHeight + std::max(0, bookHeight - compactHeight);
+    const int menuHeight =
+        props.count * compactHeight + std::max(0, bookHeight - compactHeight) + theme.spaceLg * 3 / 2;  // + book gap
     const int gap = theme.spaceLg;
     const int imageHeight =
         std::max(0, std::min<int>(coverHeight, std::min(std::max(0, content.width - 2 * theme.listSidePadding) * 3 / 2,
@@ -94,7 +100,10 @@ void HomeActivity::buildScreen(UiScreen& screen) {
     const auto artwork = screen.takeTop(static_cast<int16_t>(imageHeight));
     const fui::Rect cover{static_cast<int16_t>(artwork.x + (artwork.width - imageHeight * 2 / 3) / 2), artwork.y,
                           static_cast<int16_t>(imageHeight * 2 / 3), static_cast<int16_t>(imageHeight)};
-    if (imageHeight > 0) coverCache.paint(cover, 0, coverPath, true);
+    if (imageHeight > 0) {
+      coverCache.paint(cover, 0, coverPath, true, currentBook.title.empty() ? nullptr : currentBook.title.c_str(),
+                       currentBook.author.empty() ? nullptr : currentBook.author.c_str());
+    }
     screen.frame().hit(artwork, ACTION_ROW, 0, fui::InputTouch);
     screen.spacer(theme.spaceSm);
   }
@@ -106,6 +115,7 @@ void HomeActivity::buildScreen(UiScreen& screen) {
                     screen.device().hasTouch ? std::max<int>(theme.minTouchSize, screen.device().minTouchSize)
                                              : theme.listMinRowHeight));
   props.inputMask = fui::InputTouch;
+  props.sectionGap = static_cast<int16_t>(theme.spaceLg * 3 / 2);
   syncListViewport(screen, props);
   screen.list(props);
 }
@@ -119,8 +129,10 @@ void HomeActivity::activateIndex(int index) {
     activityManager.goToLibrary();
   } else if (index == (continuePath.empty() ? 1 : 2)) {
     activityManager.goToUsbDrive();
-  } else {
+  } else if (index == (continuePath.empty() ? 2 : 3)) {
     activityManager.goToSudoku();
+  } else {
+    activityManager.goToChess();
   }
 }
 

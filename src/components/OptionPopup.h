@@ -192,6 +192,7 @@ class OptionPopup {
       options[i].action = ACTION_OPTION;
       options[i].value = static_cast<int16_t>(i);
       options[i].state = (i == selectedIndex) ? fui::StateFocused : fui::StateNormal;
+      if (i == activeChoice) options[i].state |= fui::StateSelected;
     }
 
     fui::OptionDialogProps props;
@@ -200,34 +201,30 @@ class OptionPopup {
     if (!message.empty()) {
       props.message = message.c_str();
       props.messageText.font = fui::GfxRendererTarget::FONT_BODY;
-      props.messageText.align = fui::TextAlign::Center;
+      props.messageText.align = fui::TextAlign::Left;
       props.messageText.maxLines = 6;
     }
     props.options = options;
+    props.selectionMarker = true;
     props.optionCount = count;
+    // One option per row, like a list (brand manual: popups).
     props.verticalOptions = true;
     // Touch only: physical buttons stay on the legacy wrap/confirm path above,
     // so the buffer never competes with it for focus/confirm dispatch.
     props.inputMask = fui::InputTouch;
     props.titleText.font = fui::GfxRendererTarget::FONT_BODY;
     props.titleText.bold = true;
-    props.titleText.align = fui::TextAlign::Center;
+    props.titleText.align = fui::TextAlign::Left;
     // Captions like "Remove from Recent Books?" overflow the narrow portrait
     // dialog in one line; let them wrap and the panel grow.
     props.titleText.maxLines = 2;
     props.headlineText.font = fui::GfxRendererTarget::FONT_BODY;
-    props.headlineText.align = fui::TextAlign::Center;
+    props.headlineText.align = fui::TextAlign::Left;
     props.headlineText.maxLines = 3;
     props.buttonText.font = fui::GfxRendererTarget::FONT_BODY;
     const int16_t innerPadding = static_cast<int16_t>(metrics.optionPopupInnerPadding);
     props.padding = fui::Insets{innerPadding, innerPadding, innerPadding, innerPadding};
     props.gap = static_cast<int16_t>(metrics.optionPopupItemSpacing);
-    // Rounded invert-fill themes use a black pill, not the default gray focus cursor.
-    if (theme.listSelectionStyle == fui::SelectionStyle::InvertFill && theme.listRowRadius > 0) {
-      props.buttonStyles = fui::defaultButtonStyles();
-      props.buttonStyles.focused = props.buttonStyles.selected;
-      fui::setStyleRadius(props.buttonStyles, theme.listRowRadius);
-    }
     // defaultPopupStyles() has no border, so opt in using the per-theme frame metrics.
     props.styles = fui::defaultPopupStyles();
     props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
@@ -244,7 +241,7 @@ class OptionPopup {
     // old max-text-width sizing is gone, long labels wrap inside the buttons.
     const fui::Rect screen = device.screen();
     const int16_t width =
-        fui::clampI16(std::min<int>(screen.width * 3 / 4, screen.width - metrics.optionPopupDialogSideMargin * 2));
+        fui::clampI16(std::min<int>(screen.width * 9 / 10, screen.width - metrics.optionPopupDialogSideMargin * 2));
     const int16_t height = fui::clampI16(fui::optionDialogHeight(target, props, width), 0, screen.height);
     const fui::Rect dialogRect = fui::centeredRect(screen, fui::Size{width, height});
 
@@ -259,6 +256,11 @@ class OptionPopup {
   }
 
   bool isActive() const { return active; }
+
+  // Value pickers: the index passed to show() is the current value, so mark
+  // it as the active choice (bold, underlined). Call right after show();
+  // confirmations skip it and show focus only.
+  void markCurrentChoice() { activeChoice = selectedIndex; }
 
   // Close without firing the callback (the surface under the popup is going
   // away, e.g. its host screen closes from outside the popup's own input).
@@ -279,6 +281,7 @@ class OptionPopup {
   void activate(int currentIndex, std::function<void(int)> onSelect) {
     const int count = std::min<int>(ownedStrings.size(), MAX_OPTIONS);
     selectedIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : 0;
+    activeChoice = -1;
     onSelectCallback = std::move(onSelect);
     message.clear();
     uiReady = false;
@@ -291,6 +294,7 @@ class OptionPopup {
   std::string message;
   std::vector<std::string> ownedStrings;
   int selectedIndex = 0;
+  int activeChoice = -1;
   std::function<void(int)> onSelectCallback;
   // Written by the render task (frame registration), routed by the loop task;
   // uiReady closes the rebuild window exactly like UiListActivity::uiReady.

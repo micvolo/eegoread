@@ -111,6 +111,7 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
                        app.setDevice(uiTarget.deviceContext());  // hit rects follow the new frame
                        requestUpdate(true);
                      });
+    optionPopup.markCurrentChoice();
     requestUpdate();
     return;
   }
@@ -121,6 +122,7 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
                        selectedPageTurnOption = idx;
                        requestUpdate();
                      });
+    optionPopup.markCurrentChoice();
     requestUpdate();
     return;
   }

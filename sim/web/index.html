@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EEGO A4 · CrossPoint simulator</title>
+<style>
+  :root { --bg: #e9e7e2; --body: #2b2b2b; --ink: #111; --muted: #6b6b6b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { display: flex; gap: 28px; align-items: flex-start; justify-content: center; padding: 24px; min-height: 100%; }
+  .device { background: var(--body); border-radius: 34px; padding: 26px 26px 20px; box-shadow: 0 12px 40px rgba(0,0,0,.25); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .screen-wrap { background: #fff; border-radius: 6px; overflow: hidden; line-height: 0; position: relative; }
+  #screen { display: block; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-drag: none; cursor: crosshair; }
+  #touchdot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 2px solid rgba(220,40,40,.8); pointer-events: none; display: none; }
+  .home-key { width: 54px; height: 10px; border-radius: 5px; background: #555; border: 0; cursor: pointer; }
+  .home-key:active, .home-key.down { background: #888; }
+  .side { display: flex; flex-direction: column; gap: 12px; padding-top: 70px; }
+  .side button, .panel button, .panel select { font: inherit; }
+  .hw { width: 96px; padding: 12px 0; border-radius: 10px; border: 1px solid #999; background: #f8f7f4; cursor: pointer; box-shadow: 0 1px 0 #bbb; }
+  .hw:active, .hw.down { background: #d8d6d0; box-shadow: none; transform: translateY(1px); }
+  .panel { width: 300px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: #f8f7f4; border-radius: 12px; padding: 14px 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  kbd { background: #fff; border: 1px solid #bbb; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 12px ui-monospace, Menlo, monospace; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .status { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .status.off { color: #b33; }
+  #log { display: none; height: 260px; overflow: auto; background: #111; color: #ddd; font: 11px/1.35 ui-monospace, Menlo, monospace; padding: 8px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+  #log.open { display: block; }
+  .small { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <div class="device">
+    <div class="screen-wrap" id="wrap">
+      <img id="screen" alt="EEGO A4 screen" draggable="false">
+      <div id="touchdot"></div>
+    </div>
+    <button class="home-key" id="home" title="Home key (tap = back, hold = home)"></button>
+  </div>
+
+  <div class="side">
+    <button class="hw" data-key="up">▲ Su</button>
+    <button class="hw" data-key="down">▼ Giù</button>
+    <button class="hw" data-key="power">⏻ Power</button>
+  </div>
+
+  <div class="panel">
+    <div class="card">
+      <h2>Comandi</h2>
+      <div class="keys">
+        <kbd>↑</kbd><span>Su (pagina precedente)</span>
+        <kbd>↓</kbd><span>Giù (pagina successiva)</span>
+        <kbd>Invio</kbd><span>Power breve (conferma)</span>
+        <kbd>S</kbd><span>Power tenuto (sospensione / risveglio)</span>
+        <kbd>Esc</kbd><span>Tasto Home: tocco (indietro)</span>
+        <kbd>H</kbd><span>Tasto Home: tenuto (home)</span>
+      </div>
+      <p class="small">Sullo schermo: clic = tocco, trascina = swipe, tieni premuto = pressione lunga. I pulsanti a lato restano premuti finché tieni premuto il mouse.</p>
+    </div>
+    <div class="card">
+      <h2>Vista</h2>
+      <div class="row">
+        <label>Rotazione <select id="rot">
+          <option value="auto">auto</option>
+          <option value="0">0°</option><option value="1">90°</option>
+          <option value="2">180°</option><option value="3">270°</option>
+        </select></label>
+        <label>Zoom <select id="zoom">
+          <option value="1">100%</option><option value="1.25" selected>125%</option><option value="1.5">150%</option><option value="0.75">75%</option>
+        </select></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="shot">Salva PNG</button>
+        <button id="restart">Riavvia</button>
+        <button id="logbtn">Log</button>
+      </div>
+      <p class="status" id="status">connessione…</p>
+    </div>
+    <pre id="log"></pre>
+  </div>
+</main>
+<script>
+const W = 768, H = 552;  // panel-native size
+const img = document.getElementById('screen');
+const dot = document.getElementById('touchdot');
+const statusEl = document.getElementById('status');
+const rotSel = document.getElementById('rot');
+const zoomSel = document.getElementById('zoom');
+let seq = 0, turns = 1, fwTurns = 1;
+
+const send = (script) => fetch('/input', { method: 'POST', body: script }).catch(() => {});
+
+function viewTurns() { return rotSel.value === 'auto' ? fwTurns : Number(rotSel.value); }
+
+function layout() {
+  const z = Number(zoomSel.value);
+  const t = viewTurns();
+  const w = (t % 2 ? H : W) * z, h = (t % 2 ? W : H) * z;
+  img.style.width = w + 'px';
+  img.style.height = h + 'px';
+}
+
+function refresh() {
+  turns = viewTurns();
+  img.src = `/screen.png?rot=${turns}&s=${seq}&t=${Date.now()}`;
+  layout();
+}
+
+async function pollFrames() {
+  for (;;) {
+    try {
+      const r = await fetch(`/wait?seq=${seq}&timeout=20000`);
+      const st = await r.json();
+      statusEl.textContent = `frame ${st.seq} · ${st.reason} · ${Math.round(st.uptimeMs / 1000)}s`;
+      statusEl.classList.remove('off');
+      const changed = st.seq !== seq || st.rot !== fwTurns;
+      seq = st.seq; fwTurns = st.rot;
+      if (changed) refresh();
+    } catch (e) {
+      statusEl.textContent = 'simulatore non raggiungibile (riavvio?)';
+      statusEl.classList.add('off');
+      await new Promise(r => setTimeout(r, 700));
+      seq = -1;  // force a refresh once it is back
+    }
+  }
+}
+
+// ---- touch: displayed (u,v) -> panel-native (x,y) ----
+function toPanel(ev) {
+  const rect = img.getBoundingClientRect();
+  const t = turns;
+  const dw = t % 2 ? H : W, dh = t % 2 ? W : H;
+  const u = Math.max(0, Math.min(dw - 1, Math.round((ev.clientX - rect.left) * dw / rect.width)));
+  const v = Math.max(0, Math.min(dh - 1, Math.round((ev.clientY - rect.top) * dh / rect.height)));
+  switch (t) {
+    case 1: return [v, H - 1 - u];
+    case 2: return [W - 1 - u, H - 1 - v];
+    case 3: return [W - 1 - v, u];
+    default: return [u, v];
+  }
+}
+function showDot(ev, on) {
+  const rect = img.getBoundingClientRect();
+  dot.style.display = on ? 'block' : 'none';
+  dot.style.left = (ev.clientX - rect.left) + 'px';
+  dot.style.top = (ev.clientY - rect.top) + 'px';
+}
+let touching = false, lastMove = 0;
+img.addEventListener('pointerdown', ev => {
+  ev.preventDefault();
+  img.setPointerCapture(ev.pointerId);
+  touching = true;
+  const [x, y] = toPanel(ev);
+  showDot(ev, true);
+  send(`touchdown ${x} ${y}`);
+});
+img.addEventListener('pointermove', ev => {
+  if (!touching) return;
+  showDot(ev, true);
+  const now = performance.now();
+  if (now - lastMove < 30) return;
+  lastMove = now;
+  const [x, y] = toPanel(ev);
+  send(`touchmove ${x} ${y}`);
+});
+const endTouch = ev => {
+  if (!touching) return;
+  touching = false;
+  showDot(ev, false);
+  const [x, y] = toPanel(ev);
+  send(`touchup ${x} ${y}`);
+};
+img.addEventListener('pointerup', endTouch);
+img.addEventListener('pointercancel', endTouch);
+
+// ---- hardware buttons: hold for as long as the mouse is down ----
+function bindHold(el, key) {
+  const down = ev => { ev.preventDefault(); el.classList.add('down'); send(`keydown ${key}`); };
+  const up = () => { if (!el.classList.contains('down')) return; el.classList.remove('down'); send(`keyup ${key}`); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointerleave', up);
+}
+document.querySelectorAll('.hw').forEach(b => bindHold(b, b.dataset.key));
+bindHold(document.getElementById('home'), 'home');
+
+// ---- keyboard ----
+const held = new Set();
+const keyMap = { ArrowUp: 'up', ArrowLeft: 'up', PageUp: 'up', ArrowDown: 'down', ArrowRight: 'down', PageDown: 'down',
+                 Enter: 'power', ' ': 'power', Escape: 'home', Backspace: 'home' };
+document.addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'SELECT' || ev.metaKey || ev.ctrlKey) return;
+  if (ev.key === 's' || ev.key === 'S') { if (!ev.repeat) send('hold power 1200'); ev.preventDefault(); return; }
+  if (ev.key === 'h' || ev.key === 'H') { if (!ev.repeat) send('hold home 900'); ev.preventDefault(); return; }
+  const k = keyMap[ev.key];
+  if (!k) return;
+  ev.preventDefault();
+  if (ev.repeat || held.has(ev.key)) return;
+  held.add(ev.key);
+  send(`keydown ${k}`);
+});
+document.addEventListener('keyup', ev => {
+  const k = keyMap[ev.key];
+  if (!k || !held.has(ev.key)) return;
+  held.delete(ev.key);
+  send(`keyup ${k}`);
+});
+
+// ---- tools ----
+rotSel.addEventListener('change', refresh);
+zoomSel.addEventListener('change', layout);
+document.getElementById('shot').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = `/screen.png?rot=${turns}`;
+  a.download = `eego-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
+  a.click();
+});
+document.getElementById('restart').addEventListener('click', () => fetch('/restart', { method: 'POST' }));
+const logEl = document.getElementById('log');
+let logNext = 0, logTimer = null;
+document.getElementById('logbtn').addEventListener('click', () => {
+  logEl.classList.toggle('open');
+  if (logEl.classList.contains('open')) {
+    const tick = async () => {
+      try {
+        const r = await fetch(`/log?since=${logNext}`);
+        logNext = Number(r.headers.get('X-Log-Next')) || logNext;
+        const t = await r.text();
+        if (t) { logEl.textContent += t; logEl.textContent = logEl.textContent.slice(-60000); logEl.scrollTop = logEl.scrollHeight; }
+      } catch (e) {}
+    };
+    tick();
+    logTimer = setInterval(tick, 700);
+  } else {
+    clearInterval(logTimer);
+  }
+});
+
+refresh();
+pollFrames();
+</script>
+</body>
+</html>

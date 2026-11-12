@@ -10,3 +10,8 @@ add_executable(sudoku_layout_test SudokuLayoutTest.cpp)
 target_include_directories(sudoku_layout_test PRIVATE ../../src ../../freeink-sdk/libs/ui/FreeInkUI/include)
 target_compile_options(sudoku_layout_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME sudoku_layout COMMAND sudoku_layout_test)
+
+add_executable(sudoku_input_test SudokuInputTest.cpp ../../lib/Sudoku/SudokuGame.cpp)
+target_include_directories(sudoku_input_test PRIVATE ../../src ../../lib/Sudoku)
+target_compile_options(sudoku_input_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME sudoku_input COMMAND sudoku_input_test)

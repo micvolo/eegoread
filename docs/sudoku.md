@@ -4,18 +4,29 @@ This is part of the owner's private EEGO firmware, not an upstream CrossPoint
 feature. Home adds Sudoku after File Transfer. No network, plugin service or
 extra worker task is involved.
 
-Tap a cell, then 1–9 to enter a value. Tap the same value again or Erase to clear
-it. Initial clues are bold and immutable. Notes toggles pencil mode: digits
-then toggle candidates in an empty cell. Active Notes is bold/underlined and
-the status reads Notes; a thin focus outline is separate from the toggle state.
-Conflicts underline the affected filled cells. Completion is checked against
+The header uses the same Back arrow and left-aligned title as other sections.
+Tap a cell, then 1–9 to enter a value. Tap the same value again to clear it.
+There is no separate Erase control. Initial clues are bold and immutable.
+Notes sits at the right of the inset status row and toggles pencil mode;
+its active state uses bold text and an underline. A short Power press also
+toggles Notes. Up/Down select an underlined, bold digit; holding either clears
+that selection. With no selected digit, a short tap writes once in the current cell. With a
+selected digit, a short tap changes the selection without writing. Holding any
+digit clears an existing selection, or selects it when none is active for subsequent cell taps; selected digits fill cells
+without erasing a repeated value, and toggle pencil marks in Notes mode. The left side of that row shows
+Expert, conflicts, completion or save errors. Touch adds no hover or flash.
+Conflicts strike through the affected filled cells. Completion is checked against
 the unique solution.
 
-New asks before replacing the current puzzle. Back and the hardware Home
-gesture return to Home. Previous/Next, including hold repeat, move focus through
-cells, digits, Notes, Erase and New; Confirm activates the focused item.
-In portrait, the keypad sits below the grid; in landscape, it sits to its right.
-Pencil marks use small 5x7 digit bitmaps so all nine candidates fit in a cell.
+New asks before replacing the current puzzle, using the shared rounded popup.
+All option popups mark their selected option with a leading dash instead of a
+filled background. Back and the hardware Home gesture return to Home.
+The New popup overlays the visible board and asks "New puzzle?" with a single Start option; Back or a tap outside cancels.
+Numbers and cells can be operated by touch; holding Power still sleeps the reader. In portrait, nine generous number
+buttons sit below the grid; in landscape, they form a three-by-three keypad.
+Pencil marks use the same serif font as the interface, scaled down into a
+centered three-by-three arrangement. The selected cell has a four-pixel border
+aligned with the grid, painted after its ordinary rules.
 
 ## Difficulty and randomness
 
@@ -40,7 +51,7 @@ size is 416 bytes. The activity owns one 260-byte save buffer and a 416-byte dec
 shared UI host; a compile-time limit keeps the complete activity below 4 KiB.
 The ActivityManager creates it with checked allocation and replaces Home, so
 Home's cover buffers are released. New-game confirmation temporarily retains
-the Sudoku parent using the existing activity stack.
+the board in the same activity, using a lazily allocated shared option popup.
 
 The render task only reads game state; loop-task mutations hold RenderLock.
 Save snapshots are produced on the loop task, which is the sole model writer.
@@ -83,7 +94,7 @@ On the EEGO, verify:
 
 - Cold boot and restart show no CrossPoint logo/name/version splash. The first
   visible UI is Home/reader; input is drained until that first paint completes.
-- Home with/without a recent book: four/three actions, including Sudoku, with
+- Home with/without a recent book: five/four actions, including Sudoku and Chess, with
   no row clipped. Continue/title and USB Drive still open the intended activity.
 - Select each corner and center cell; try a fixed clue, normal entry, all nine
   note toggles, erase, conflicts, completion, and New confirm/cancel.

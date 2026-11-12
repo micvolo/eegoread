@@ -1,6 +1,6 @@
 #pragma once
-
 #include "../../FreeInkUICore.h"
+#include "../text-selection.h"
 
 namespace freeink {
 namespace ui {
@@ -63,6 +63,7 @@ struct TabBarProps {
   int16_t iconSize = 0;
   // Defaults size an indicator without requiring existing callers to opt in.
   int16_t indicatorSize = 6;
+  BitmapRef indicatorIcon{};
   int16_t indicatorGap = 4;
   int16_t minTouchSize = 44;
   TabIconPainter iconPainter = nullptr;
@@ -73,6 +74,8 @@ struct TabBarProps {
   // Underline across the selected tab's pill bottom (the Lyra unfocused-tab
   // treatment); 0 = none.
   int16_t selectedUnderline = 0;
+  bool textSelection = false;
+  bool navigationMarker = false;
   Paint selectedUnderlinePaint = Paint::solid(Color::Black);
   // 1px divider along the bottom edge (RoundedRaff-style settings tabs).
   bool divider = false;
@@ -107,27 +110,25 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
   };
   const auto measureContent = [&](const TabItem& tab) {
     TabContentMetrics metrics{};
+    auto labelStyle = props.text;
+    if (props.textSelection && tab.selected) labelStyle.bold = true;
     metrics.labelWidth = tab.label && tab.label[0] != '\0'
-                             ? frame.target().measureText(props.text.font, tab.label, props.text).width
+                             ? frame.target().measureText(labelStyle.font, tab.label, labelStyle).width
                              : 0;
     metrics.icon = tab.icon ? tab.icon : resolveBitmap(frame.assets(), tab.iconAsset);
     const bool hasIcon = metrics.icon || props.iconPainter != nullptr;
     metrics.iconWidth =
-        hasIcon ? (props.iconSize > 0 ? props.iconSize
-                                     : static_cast<int16_t>(metrics.icon ? metrics.icon.width : 16))
+        hasIcon ? (props.iconSize > 0 ? props.iconSize : static_cast<int16_t>(metrics.icon ? metrics.icon.width : 16))
                 : 0;
-    metrics.indicatorWidth =
-        tab.indicator != TabIndicator::None && props.indicatorSize > 0 ? props.indicatorSize : 0;
+    metrics.indicatorWidth = tab.indicator != TabIndicator::None && props.indicatorSize > 0 ? props.indicatorSize : 0;
     metrics.indicatorGap =
         metrics.labelWidth > 0 && metrics.indicatorWidth > 0 && props.indicatorGap > 0 ? props.indicatorGap : 0;
     return metrics;
   };
   const auto contentSlotWidth = [&](const TabItem& tab) {
     const TabContentMetrics metrics = measureContent(tab);
-    const int16_t minPillWidth =
-        static_cast<int16_t>(slotH > props.tabInset.top + props.tabInset.bottom
-                                 ? slotH - props.tabInset.top - props.tabInset.bottom
-                                 : 0);
+    const int16_t minPillWidth = static_cast<int16_t>(
+        slotH > props.tabInset.top + props.tabInset.bottom ? slotH - props.tabInset.top - props.tabInset.bottom : 0);
     int16_t pillW = static_cast<int16_t>(metrics.width() + props.contentInset.left + props.contentInset.right);
     if (pillW < minPillWidth) pillW = minPillWidth;
     return static_cast<int16_t>(pillW + props.tabInset.left + props.tabInset.right);
@@ -150,8 +151,10 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
         if (width > distributedWidth) distributedWidth = width;
       }
     }
-    if (distributedWidth <= 0 || static_cast<int32_t>(distributedWidth) * props.count +
-                                    static_cast<int32_t>(gap) * (props.count - 1) > rect.width) distribute = false;
+    if (distributedWidth <= 0 ||
+        static_cast<int32_t>(distributedWidth) * props.count + static_cast<int32_t>(gap) * (props.count - 1) >
+            rect.width)
+      distribute = false;
   }
   const int16_t slotGap = !contentWidthLayout && props.layout == TabBarLayout::ContentWidth ? 0 : gap;
   const int16_t equalSlotW =
@@ -160,17 +163,19 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
   for (uint8_t i = 0; i < props.count; ++i) {
     const TabItem& tab = props.tabs[i];
     const int16_t slotW = distribute ? distributedWidth : (contentWidthLayout ? contentSlotWidth(tab) : equalSlotW);
-    const int16_t slotX = distribute
-        ? static_cast<int16_t>(rect.x + (props.count > 1
-            ? static_cast<int32_t>(i) * (rect.width - slotW) / (props.count - 1) : (rect.width - slotW) / 2))
-        : contentWidthLayout
-                              ? nextSlotX
-                              : static_cast<int16_t>(rect.x + static_cast<int32_t>(i) * (equalSlotW + slotGap));
+    const int16_t slotX =
+        distribute ? static_cast<int16_t>(
+                         rect.x + (props.count > 1 ? static_cast<int32_t>(i) * (rect.width - slotW) / (props.count - 1)
+                                                   : (rect.width - slotW) / 2))
+        : contentWidthLayout ? nextSlotX
+                             : static_cast<int16_t>(rect.x + static_cast<int32_t>(i) * (equalSlotW + slotGap));
     if (contentWidthLayout) nextSlotX = static_cast<int16_t>(slotX + slotW + slotGap);
-    Rect slot{slotX, rect.y,
-              static_cast<int16_t>(!distribute && !contentWidthLayout && i == props.count - 1 ? rect.right() - slotX : slotW), slotH};
+    Rect slot{
+        slotX, rect.y,
+        static_cast<int16_t>(!distribute && !contentWidthLayout && i == props.count - 1 ? rect.right() - slotX : slotW),
+        slotH};
     Rect pill = slot.inset(props.tabInset);
-    if (props.contentInset.left > 0 || props.contentInset.right > 0) {
+    if (!props.textSelection && (props.contentInset.left > 0 || props.contentInset.right > 0)) {
       const TabContentMetrics metrics = measureContent(tab);
       const int16_t minW = pill.height;
       int16_t wantedW = static_cast<int16_t>(metrics.width() + props.contentInset.left + props.contentInset.right);
@@ -184,8 +189,8 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
     State state = tab.selected ? StateSelected : StateNormal;
     if (!tab.enabled) state |= StateDisabled;
     if (tab.enabled && props.action != NO_ACTION) {
-      frame.hit(ensureMinTouchRect(slot, props.minTouchSize, frame.screen()), props.action, tab.value,
-                props.inputMask, state);
+      frame.hit(ensureMinTouchRect(slot, props.minTouchSize, frame.screen()), props.action, tab.value, props.inputMask,
+                state);
     }
     state = frame.stateFor(props.action, tab.value, state);
     const BoxStyle& style = styles.resolve(state);
@@ -201,8 +206,7 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
     if (tab.selected && props.selectedDotSize > 0) {
       const int16_t dot = props.selectedDotSize;
       frame.target().fill(Rect{static_cast<int16_t>(slot.x + (slot.width - dot) / 2),
-                               static_cast<int16_t>(slot.bottom() - props.selectedDotInsetBottom - dot),
-                               dot, dot},
+                               static_cast<int16_t>(slot.bottom() - props.selectedDotInsetBottom - dot), dot, dot},
                           props.selectedDotPaint, static_cast<uint8_t>(dot / 2));
     }
     Rect content = pill.inset(props.contentInset);
@@ -231,14 +235,18 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
     if (hasLabel || metrics.indicatorWidth > 0) {
       TextStyle label = textStyleWithForeground(props.text, style.foreground);
       label.align = TextAlign::Center;
+      if (props.textSelection && tab.selected) label.bold = true;
       Rect labelRect = content;
+      if (props.textSelection && labelRect.width > 44) {
+        labelRect.x += 20;
+        labelRect.width -= 20;
+      }
       if (hasIcon) {
         const int16_t iconSize =
             props.iconSize > 0
                 ? props.iconSize
-                : static_cast<int16_t>(metrics.icon
-                                           ? (metrics.icon.height > 0 ? metrics.icon.height : metrics.icon.width)
-                                           : 16);
+                : static_cast<int16_t>(
+                      metrics.icon ? (metrics.icon.height > 0 ? metrics.icon.height : metrics.icon.width) : 16);
         const int16_t labelH = frame.target().lineHeight(label.font);
         const int16_t stackH = static_cast<int16_t>(iconSize + 2 + labelH);
         const int16_t stackY = static_cast<int16_t>(content.y + (content.height - stackH) / 2);
@@ -246,37 +254,48 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
                          content.width, labelH};
       }
       if (metrics.indicatorWidth > 0) {
-        const int16_t maxLabelWidth =
-            labelRect.width > metrics.indicatorWidth + metrics.indicatorGap
-                ? labelRect.width - metrics.indicatorWidth - metrics.indicatorGap
-                : 0;
+        const int16_t maxLabelWidth = labelRect.width > metrics.indicatorWidth + metrics.indicatorGap
+                                          ? labelRect.width - metrics.indicatorWidth - metrics.indicatorGap
+                                          : 0;
         const int16_t labelWidth = metrics.labelWidth < maxLabelWidth ? metrics.labelWidth : maxLabelWidth;
-        const int16_t rowWidth =
-            static_cast<int16_t>(labelWidth + metrics.indicatorGap + metrics.indicatorWidth);
+        const int16_t rowWidth = static_cast<int16_t>(labelWidth + metrics.indicatorGap + metrics.indicatorWidth);
         const int16_t rowX = static_cast<int16_t>(labelRect.x + (labelRect.width - rowWidth) / 2);
         if (hasLabel && labelWidth > 0) {
           frame.target().text(Rect{rowX, labelRect.y, labelWidth, labelRect.height}, tab.label, label);
+          if (props.textSelection && tab.selected)
+            drawTextUnderline(frame.target(), Rect{rowX, labelRect.y, labelWidth, labelRect.height}, tab.label, label);
+          if (props.navigationMarker && tab.selected)
+            drawEmDashBefore(frame.target(), rowX, labelRect.y + labelRect.height / 2);
         }
         const int16_t indicatorX = static_cast<int16_t>(rowX + labelWidth + metrics.indicatorGap);
         const int16_t middleY = static_cast<int16_t>(labelRect.y + labelRect.height / 2);
         const int16_t half = static_cast<int16_t>(metrics.indicatorWidth / 2);
-        if (tab.indicator == TabIndicator::Up) {
+        if (props.indicatorIcon) {
+          frame.target().bitmap(
+              Rect{indicatorX, static_cast<int16_t>(middleY - half), metrics.indicatorWidth, metrics.indicatorWidth},
+              props.indicatorIcon, BitmapMode::Contain, style.foreground,
+              tab.indicator == TabIndicator::Up ? Rotation::CW90 : Rotation::CCW90);
+        } else if (tab.indicator == TabIndicator::Up) {
           frame.target().triangle(
               Point{static_cast<int16_t>(indicatorX + half), static_cast<int16_t>(middleY - half)},
               Point{indicatorX, static_cast<int16_t>(middleY + half)},
-              Point{static_cast<int16_t>(indicatorX + metrics.indicatorWidth),
-                    static_cast<int16_t>(middleY + half)},
+              Point{static_cast<int16_t>(indicatorX + metrics.indicatorWidth), static_cast<int16_t>(middleY + half)},
               style.foreground);
         } else {
           frame.target().triangle(
               Point{indicatorX, static_cast<int16_t>(middleY - half)},
-              Point{static_cast<int16_t>(indicatorX + metrics.indicatorWidth),
-                    static_cast<int16_t>(middleY - half)},
-              Point{static_cast<int16_t>(indicatorX + half), static_cast<int16_t>(middleY + half)},
-              style.foreground);
+              Point{static_cast<int16_t>(indicatorX + metrics.indicatorWidth), static_cast<int16_t>(middleY - half)},
+              Point{static_cast<int16_t>(indicatorX + half), static_cast<int16_t>(middleY + half)}, style.foreground);
         }
       } else if (hasLabel) {
         frame.target().text(labelRect, tab.label, label);
+        if (props.textSelection && tab.selected) drawTextUnderline(frame.target(), labelRect, tab.label, label);
+        if (props.navigationMarker && tab.selected) {
+          const int width =
+              clampI16(frame.target().measureText(label.font, tab.label, label).width, 0, labelRect.width);
+          drawEmDashBefore(frame.target(), labelRect.x + (labelRect.width - width) / 2,
+                           labelRect.y + labelRect.height / 2);
+        }
       }
     }
   }

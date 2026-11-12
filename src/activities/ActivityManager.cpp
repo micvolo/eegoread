@@ -18,6 +18,7 @@
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
+#include "chess/ChessActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
@@ -286,6 +287,15 @@ void ActivityManager::goToSudoku() {
   auto activity = makeUniqueNoThrow<SudokuActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: Sudoku activity (%u bytes)", static_cast<unsigned>(sizeof(SudokuActivity)));
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
+void ActivityManager::goToChess() {
+  auto activity = makeUniqueNoThrow<ChessActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: Chess activity (%u bytes)", static_cast<unsigned>(sizeof(ChessActivity)));
     return;
   }
   replaceActivity(std::move(activity));

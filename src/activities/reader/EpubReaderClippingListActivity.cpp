@@ -123,10 +123,11 @@ void EpubReaderClippingListActivity::onRowLongPress(const int index) {
 void EpubReaderClippingListActivity::showDeleteConfirmation() {
   if (listCount() == 0 || confirmPopup.isActive()) return;
   confirmingDelete = true;
-  const char* options[] = {tr(STR_CANCEL), tr(STR_DELETE)};
-  confirmPopup.show(tr(STR_DELETE_CLIPPING_CONFIRM), options, 2, 0, [this](const int index) {
+  // Back or a tap outside cancels; the popup lists only the action.
+  const char* options[] = {tr(STR_DELETE)};
+  confirmPopup.show(tr(STR_DELETE_CLIPPING_CONFIRM), options, 1, 0, [this](const int index) {
     confirmingDelete = false;
-    if (index == 1) deleteSelected();
+    if (index == 0) deleteSelected();
     requestUpdate();
   });
   requestUpdate();

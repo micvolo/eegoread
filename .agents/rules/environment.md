@@ -13,7 +13,7 @@ Run the selected build directly. Install, upgrade, re-pin, or re-download tools
 only for requested setup or a concrete missing/incompatible dependency.
 Diagnose that failure first and repair only the affected component.
 
-[Getting-started setup](../../docs/contributing/getting-started.md#first-time-toolchain-setup)
+[Getting-started setup](../../README.md#first-time-toolchain-setup)
 is for first-time setup or an identified environment failure, not routine builds.
 Build output follows [compact logging](testing-debugging.md#compact-build-output).
 

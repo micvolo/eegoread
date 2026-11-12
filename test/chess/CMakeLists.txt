@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.16)
+project(ChessTests LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+enable_testing()
+add_executable(chess_test ChessTest.cpp ../../lib/Chess/ChessPosition.cpp ../../lib/Chess/ChessGame.cpp
+                          ../../lib/Chess/ChessEngine.cpp)
+target_include_directories(chess_test PRIVATE ../../lib/Chess)
+target_compile_options(chess_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME chess COMMAND chess_test)

@@ -677,13 +677,18 @@ void setup() {
   SETTINGS.screenMargin = CrossPointSettings::SCREEN_MARGIN_MIN;
   SETTINGS.refreshFrequency = CrossPointSettings::REFRESH_15;
   SETTINGS.textAntiAliasing = 1;
-  SETTINGS.pageTurnGesture = CrossPointSettings::TAP_ONLY;
-  SETTINGS.previousPageGesture = CrossPointSettings::TAP_ONLY;
+  SETTINGS.pageTurnGesture = CrossPointSettings::TAP_AND_SWIPE;
+  SETTINGS.previousPageGesture = CrossPointSettings::TAP_AND_SWIPE;
   SETTINGS.shortPwrBtn = CrossPointSettings::PWR_CONFIRM;
+  // Up is always previous and Down always next, in every orientation.
+  SETTINGS.frontButtonFollowOrientation = 0;
   SETTINGS.ble.enabled = false;
   SETTINGS.pluginsEnabled = 0;
   SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_LIST;
+  // Screen key: tap goes back, hold goes home.
+  SETTINGS.homeButtonTapAction = static_cast<uint8_t>(HomeButtonAction::Back);
   SETTINGS.homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
+  SETTINGS.homeButtonLongPressAction = static_cast<uint8_t>(HomeButtonAction::Home);
   WiFi.mode(WIFI_OFF);
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).

@@ -1,11 +1,7 @@
-# Agent notes
+# Embedded dependencies
 
-Changes that have to be repeated in several files. Follow the linked checklist
-before calling any of them done.
-
-- **New touch device or touch controller**: every edit is listed in
-  [docs/adding-a-touch-controller.md](docs/adding-a-touch-controller.md). A missed
-  step can build cleanly and ship a touchscreen that does nothing.
-- **New device (any)**: see "Adding a new device" in [README.md](README.md).
-- **Host tests**: [docs/testing.md](docs/testing.md). Run the suites for every
-  library you touched, plus the suites that compile `BoardConfig.h` when you edit it.
+Follow the root AGENTS.md. Only EEGO A4 is supported in this repository.
+Keep driver calibration, dependency pins and license notices intact.
+For changed libraries, run their host suite from [docs/testing.md](docs/testing.md).
+BoardConfig changes also need the suites that compile BoardConfig.h and the
+EEGO firmware build. A simulator pass does not validate physical hardware.

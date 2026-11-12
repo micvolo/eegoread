@@ -1,0 +1,45 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "ChessPosition.h"
+
+// A game: position plus the repetition history, mode and outcome.
+class ChessGame {
+ public:
+  enum class Mode : uint8_t { OnePlayer, TwoPlayers };
+  enum class Status : uint8_t { Playing, Checkmate, Stalemate, FiftyMoves, Repetition, Material };
+  static constexpr int LEVELS = 4;
+  static constexpr size_t HISTORY = 101;  // positions since the last capture or pawn move
+  static constexpr size_t CHECKSUM_AT = 80;
+  static constexpr size_t HISTORY_AT = 84;
+  static constexpr size_t SAVE_BYTES = HISTORY_AT + HISTORY * 8;
+
+  void start(Mode mode, uint8_t level);
+  // Plays a legal move; returns false and changes nothing otherwise.
+  bool play(chess::Move move);
+  Status status() const;
+  bool over() const { return status() != Status::Playing; }
+  bool inCheck() const { return position_.inCheck(position_.side); }
+  // The engine's side in single-player games (the human plays White).
+  bool engineToMove() const { return mode_ == Mode::OnePlayer && position_.side == chess::Black && !over(); }
+
+  const chess::Position& position() const { return position_; }
+  Mode mode() const { return mode_; }
+  uint8_t level() const { return level_; }
+  chess::Move lastMove() const { return lastMove_; }
+
+  void encode(std::array<uint8_t, SAVE_BYTES>& record) const;
+  // Failure leaves the game unspecified; the caller starts a new game.
+  bool decode(const std::array<uint8_t, SAVE_BYTES>& record);
+
+ private:
+  chess::Position position_{};
+  std::array<uint64_t, HISTORY> history_{};
+  uint8_t historyCount_ = 0;
+  Mode mode_ = Mode::OnePlayer;
+  uint8_t level_ = 1;
+  chess::Move lastMove_ = chess::NO_MOVE;
+};

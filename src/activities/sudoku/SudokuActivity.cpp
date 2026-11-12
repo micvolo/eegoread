@@ -1,7 +1,9 @@
 #include "SudokuActivity.h"
 
 #include <Arduino.h>
+#include <CrossPointSettings.h>
 #include <HalDisplay.h>
+#include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
@@ -11,17 +13,12 @@
 
 #include "SudokuLayout.h"
 #include "activities/ActivityManager.h"
-#include "activities/util/ConfirmationActivity.h"
 #include "components/HeaderBackTapTarget.h"
+#include "components/UITheme.h"
 
 namespace fui = freeink::ui;
 namespace {
 constexpr const char* SAVE_PATHS[] = {"/.crosspoint/sudoku.bin", "/.crosspoint/sudoku.bak"};
-// Tiny 5x7 pencil digits fit three-by-three even in landscape cells.
-constexpr uint8_t NOTE_DIGITS[9][7] = {
-    {4, 12, 4, 4, 4, 4, 14},  {14, 17, 1, 2, 4, 8, 31},     {30, 1, 1, 14, 1, 1, 30},
-    {2, 6, 10, 18, 31, 2, 2}, {31, 16, 16, 30, 1, 1, 30},   {14, 16, 16, 30, 17, 17, 14},
-    {31, 1, 2, 4, 8, 8, 8},   {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 1, 14}};
 }  // namespace
 
 void SudokuActivity::onEnter() {
@@ -34,7 +31,6 @@ void SudokuActivity::onEnter() {
     if (readRecord(slot, revision) && saveSlots.consider(slot, revision)) game = loadCandidate;
   }
   if (saveSlots.active() < 0) freshGame();
-  focus = game.selected();
   LOG_INF("SUD", "Activity state: %u bytes", static_cast<unsigned>(sizeof(*this)));
   requestUpdate();
 }
@@ -91,53 +87,47 @@ void SudokuActivity::freshGame() {
   uint32_t seed = esp_random() ^ micros();
   if (seed == game.seed()) seed ^= 0x9e3779b9u;
   game.generate(seed);
-  focus = game.selected();
+  input.clear();
   dirty = true;
 }
 void SudokuActivity::requestNewGame() {
-  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_SUDOKU_NEW),
-                                                              tr(STR_SUDOKU_REPLACE), tr(STR_CANCEL), tr(STR_CONFIRM));
-  if (!confirmation) {
-    LOG_ERR("SUD", "OOM: new-game confirmation");
+  RenderLock lock;
+  if (!newPopup) newPopup = makeUniqueNoThrow<OptionPopup>();
+  if (!newPopup) {
+    LOG_ERR("SUD", "OOM: new-game popup");
     return;
   }
-  closeRouting();
-  app.clearTapFlash();
-  startActivityForResult(std::move(confirmation), [this](const ActivityResult& result) {
-    if (!result.isCancelled) {
-      RenderLock lock;
-      freshGame();
-    }
+  // Back or a tap outside cancels; the popup lists only the action.
+  const char* options[] = {tr(STR_SUDOKU_START)};
+  newPopup->show(tr(STR_SUDOKU_REPLACE), options, 1, 0, [this](int choice) {
+    if (choice == 0) freshGame();
   });
+  app.clearTapFlash();
+  requestUpdate();
 }
-void SudokuActivity::moveFocus(const int delta) {
-  focus = (focus + delta + 93) % 93;
-  if (focus < 81) game.select(focus);
-}
+
 void SudokuActivity::activate(const Action action, const int value) {
   switch (action) {
     case Cell:
-      if (game.select(value)) focus = value;
+      dirty = input.tapCell(game, value) || dirty;
       break;
     case Digit:
-      focus = 80 + value;
-      dirty = game.enter(value) || dirty;
+      dirty = input.tapDigit(game, value) || dirty;
       break;
     case Notes:
-      focus = 90;
       game.toggleNotes();
       dirty = true;
       break;
-    case Erase:
-      focus = 91;
-      dirty = game.erase() || dirty;
-      break;
     case New:
-    case Back:
       break;  // Activity transitions happen after releasing RenderLock.
   }
 }
 void SudokuActivity::loop() {
+  if (newPopup && newPopup->isActive()) {
+    RenderLock lock;
+    newPopup->handleInput(mappedInput, [this] { requestUpdate(); });
+    return;
+  }
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     activityManager.goHome();
     return;
@@ -148,45 +138,42 @@ void SudokuActivity::loop() {
   {
     RenderLock lock;
     if (!routingReady()) return;
-    const auto touch = routeTouch(mappedInput);
+    const auto touch = routeTouch(mappedInput, true);
+    app.clearTapFlash();
     if (touch) {
       action = static_cast<Action>(touch.event.action);
       value = touch.event.value;
       if (action == Cell) {
         value = sudokuCellAt(grid, touch.snap.touchX, touch.snap.touchY);
       }
-      changed = true;
-    }
-    buttons.onNext([this, &changed] {
-      moveFocus(1);
-      changed = true;
-    });
-    buttons.onPrevious([this, &changed] {
-      moveFocus(-1);
-      changed = true;
-    });
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      changed = true;
-      if (focus < 81) {
+      if (action == Digit && touch.event.longPress) {
+        input.holdDigit(value);
         action = Cell;
-        value = focus;
-      } else if (focus < 90) {
-        action = Digit;
-        value = focus - 80;
-      } else if (focus == 90)
-        action = Notes;
-      else if (focus == 91)
-        action = Erase;
-      else
-        action = New;
+        value = -1;
+      }
+      changed = true;
     }
-    if (changed && action != New && action != Back) activate(action, value);
+    const auto next = MappedInputManager::Button::NavNext;
+    const auto previous = MappedInputManager::Button::NavPrevious;
+    if (mappedInput.wasLongPressed(next, 700) || mappedInput.wasLongPressed(previous, 700)) {
+      input.clear();
+      changed = true;
+    } else if (mappedInput.wasReleased(next)) {
+      input.step(1);
+      changed = true;
+    } else if (mappedInput.wasReleased(previous)) {
+      input.step(-1);
+      changed = true;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Power) &&
+        gpio.getPowerButtonHeldTime() <= SETTINGS.getPowerButtonDuration()) {
+      action = Notes;
+      value = 0;
+      changed = true;
+    }
+    if (changed && action != New) activate(action, value);
   }
   if (changed) {
-    if (action == Back) {
-      activityManager.goHome();
-      return;
-    }
     if (action == New) {
       requestNewGame();
       return;
@@ -202,7 +189,9 @@ void SudokuActivity::loop() {
 
 void SudokuActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer), tr(STR_SUDOKU));
   renderUi();
+  if (newPopup && newPopup->isActive()) newPopup->render(renderer);
   if (++paints >= 20) {
     renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
     paints = 0;
@@ -211,19 +200,6 @@ void SudokuActivity::render(RenderLock&&) {
 }
 void SudokuActivity::screenTrampoline(UiScreen& screen, void* user) {
   static_cast<SudokuActivity*>(user)->buildScreen(screen);
-}
-void SudokuActivity::drawButton(UiScreen& screen, fui::Rect rect, const char* text, const Action action,
-                                const int value, const bool active, const bool focused) {
-  auto style = screen.theme().smallText;
-  style.align = fui::TextAlign::Center;
-  style.bold = active;
-  screen.target().text(rect, text, style);
-  if (active)
-    screen.target().fill(fui::Rect{static_cast<int16_t>(rect.x + 8), static_cast<int16_t>(rect.bottom() - 4),
-                                   static_cast<int16_t>(rect.width - 16), 2},
-                         fui::Paint::solid(fui::Color::Black));
-  if (focused) screen.target().stroke(rect.inset(fui::Insets{4, 4, 4, 4}), fui::Paint::solid(fui::Color::Black), 1);
-  screen.frame().hit(rect, action, static_cast<int16_t>(value), fui::InputTouch);
 }
 void SudokuActivity::drawGrid(UiScreen& screen) {
   auto& target = screen.target();
@@ -242,70 +218,83 @@ void SudokuActivity::drawGrid(UiScreen& screen) {
       number[0] = static_cast<char>('0' + game.value(i));
       style.bold = game.given(i) != 0;
       target.text(rect, number, style);
+      // Conflicts are struck through; underline is reserved for active choices.
       if (game.conflicts(i))
-        target.fill(fui::Rect{static_cast<int16_t>(x + 7), static_cast<int16_t>(y + cell - 8),
+        target.fill(fui::Rect{static_cast<int16_t>(x + 7), static_cast<int16_t>(y + cell / 2 - 1),
                               static_cast<int16_t>(cell - 14), 2},
                     ink);
     } else {
-      const int slot = (cell - 8) / 3;
-      const int scale = std::max(1, std::min(slot / 5, slot / 7));
+      const int slot = (cell - 10) / 3;
+      const int font = uiScaleSpec().bodyFontId;
+      const int scale = std::min(128, std::min((slot - 2) * 256 / std::max(1, renderer.getTextHeight(font)),
+                                               (slot - 2) * 256 / std::max(1, renderer.getTextWidth(font, "8"))));
       for (int digit = 0; digit < 9; ++digit) {
         if (!(game.notes(i) & (1u << digit))) continue;
-        const int nx = x + 4 + digit % 3 * slot + (slot - 5 * scale) / 2;
-        const int ny = y + 4 + digit / 3 * slot + (slot - 7 * scale) / 2;
-        for (int row = 0; row < 7; ++row)
-          for (int col = 0; col < 5; ++col) {
-            if (NOTE_DIGITS[digit][row] & (1u << (4 - col)))
-              target.fill(fui::Rect{static_cast<int16_t>(nx + col * scale), static_cast<int16_t>(ny + row * scale),
-                                    static_cast<int16_t>(scale), static_cast<int16_t>(scale)},
-                          ink);
-          }
+        int32_t advance = 0;
+        int top = 0;
+        const uint32_t cp = '1' + digit;
+        if (!renderer.getCodepointMetrics(font, cp, EpdFontFamily::REGULAR, advance, top)) continue;
+        const int width = (advance * scale / 256 + 8) / 16;
+        const int nx = x + (cell - slot * 3) / 2 + digit % 3 * slot + (slot - width) / 2;
+        const int baseline = y + (cell - slot * 3) / 2 + digit / 3 * slot + (slot + top * scale / 256) / 2;
+        renderer.drawScaledCodepoint(font, cp, EpdFontFamily::REGULAR, nx, baseline, scale);
       }
     }
-    if (i == game.selected())
-      target.stroke(fui::Rect{static_cast<int16_t>(x + 2), static_cast<int16_t>(y + 2), static_cast<int16_t>(cell - 4),
-                              static_cast<int16_t>(cell - 4)},
-                    ink, 2);
   }
   for (int line = 0; line <= 9; ++line) {
-    const int width = line % 3 == 0 ? 2 : 1;
+    const int width = line % 3 == 0 ? 3 : 1;  // box lines read clearly against cell lines
     const int offset = std::min(line * cell, grid.width - width);
     target.fill(fui::Rect{static_cast<int16_t>(grid.x + offset), grid.y, static_cast<int16_t>(width), grid.height},
                 ink);
     target.fill(fui::Rect{grid.x, static_cast<int16_t>(grid.y + offset), grid.width, static_cast<int16_t>(width)}, ink);
   }
+  target.stroke(sudokuSelectionRect(grid, game.selected()), ink, 4);
   screen.frame().hit(grid, Cell, 0, fui::InputTouch);
 }
 void SudokuActivity::buildScreen(UiScreen& screen) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer);
   const int gap = screen.theme().spaceMd;
-  const int controlHeight = std::max<int>(44, screen.target().lineHeight(screen.theme().bodyText.font) + 8);
-  const auto header = screen.takeTop(static_cast<int16_t>(controlHeight));
-  const int newWidth = std::max<int>(
-      88,
-      screen.target().measureText(screen.theme().smallText.font, tr(STR_SUDOKU_NEW), screen.theme().smallText).width +
-          16);
-  drawButton(screen, fui::Rect{header.x, header.y, 44, header.height}, "\xe2\x80\xb9", Back);
-  auto titleStyle = screen.theme().bodyText;
-  titleStyle.bold = true;
-  titleStyle.align = fui::TextAlign::Center;
-  screen.target().text(fui::Rect{static_cast<int16_t>(header.x + 44), header.y,
-                                 static_cast<int16_t>(header.width - 44 - newWidth), header.height},
-                       tr(STR_SUDOKU), titleStyle);
-  drawButton(screen,
-             fui::Rect{static_cast<int16_t>(header.right() - newWidth), header.y, static_cast<int16_t>(newWidth),
-                       header.height},
-             tr(STR_SUDOKU_NEW), New, 0, focus == 92);
-  screen.spacer(gap);
+  const int controlHeight = std::max<int>(56, screen.target().lineHeight(screen.theme().bodyText.font) + 16);
+  screen.setContentMarginFromScreen(fui::Insets{
+      static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
+      static_cast<int16_t>(renderer.getScreenWidth() - safe.x - safe.width),
+      static_cast<int16_t>(renderer.getScreenHeight() - safe.y - safe.height), static_cast<int16_t>(safe.x)});
+  fui::HeaderProps header;
+  BaseTheme::applyHeaderStatus(renderer, header);
+  const auto headerRect = UITheme::getInstance().getHeaderRect(renderer);
+  const auto band =
+      BaseTheme::headerBand(renderer,
+                            fui::Rect{static_cast<int16_t>(headerRect.x), static_cast<int16_t>(headerRect.y),
+                                      static_cast<int16_t>(headerRect.width), static_cast<int16_t>(headerRect.height)},
+                            header);
+  auto newStyle = screen.theme().titleText;
+  newStyle.align = fui::TextAlign::Right;
+  newStyle.bold = false;  // an action, not a title (brand manual §2b)
+  const int newWidth =
+      std::max(88, screen.target().measureText(newStyle.font, tr(STR_SUDOKU_NEW), newStyle).width + 16);
+  const fui::Rect newRect{static_cast<int16_t>(band.right() - metrics.headerSidePadding - newWidth),
+                          static_cast<int16_t>(band.y + header.titleOffsetY), static_cast<int16_t>(newWidth),
+                          band.height};
+  screen.target().text(newRect, tr(STR_SUDOKU_NEW), newStyle);
+  screen.frame().hit(newRect, New, 0, fui::InputTouch);
   const auto body = screen.contentRect();
-  const int statusHeight = screen.target().lineHeight(screen.theme().smallText.font);
+  const int statusHeight = std::max<int>(44, screen.target().lineHeight(screen.theme().smallText.font) + 8);
   const auto layout = sudokuLayout(body, controlHeight, statusHeight, gap);
   const bool landscape = layout.landscape;
   grid = layout.grid;
   drawGrid(screen);
-  const int panelX = layout.panel.x, panelY = layout.panel.y, panelWidth = layout.panel.width;
-  const char* status = game.complete()    ? tr(STR_SUDOKU_COMPLETE)
-                       : game.notesMode() ? tr(STR_SUDOKU_NOTES)
-                                          : tr(STR_SUDOKU_EXPERT);
+  // Portrait: status and keys share the grid's edges. Landscape keeps the
+  // usual right margin beside the side panel.
+  const int sidePadding = std::max(28, metrics.headerSidePadding);
+  const auto panel =
+      landscape ? layout.panel.inset(fui::Insets{0, static_cast<int16_t>(sidePadding), 0, 0}) : layout.panel;
+  const int panelX = panel.x, panelY = panel.y, panelWidth = panel.width;
+  // Text keeps the usual side margin; only the board and keys go edge to edge.
+  const auto statusRow =
+      landscape ? panel
+                : panel.inset(fui::Insets{0, static_cast<int16_t>(sidePadding), 0, static_cast<int16_t>(sidePadding)});
+  const char* status = game.complete() ? tr(STR_SUDOKU_COMPLETE) : tr(STR_SUDOKU_EXPERT);
   if (saveFailed.load())
     status = tr(STR_SUDOKU_SAVE_FAILED);
   else if (!game.complete()) {
@@ -316,10 +305,22 @@ void SudokuActivity::buildScreen(UiScreen& screen) {
       }
   }
   auto statusStyle = screen.theme().smallText;
-  statusStyle.align = fui::TextAlign::Center;
-  screen.target().text(fui::Rect{static_cast<int16_t>(panelX), static_cast<int16_t>(panelY),
-                                 static_cast<int16_t>(panelWidth), static_cast<int16_t>(statusHeight)},
+  statusStyle.align = fui::TextAlign::Left;
+  auto notesStyle = statusStyle;
+  notesStyle.bold = game.notesMode();
+  notesStyle.align = fui::TextAlign::Right;
+  auto measuredNotes = notesStyle;
+  measuredNotes.bold = true;
+  const int notesWidth = screen.target().measureText(notesStyle.font, tr(STR_SUDOKU_NOTES), measuredNotes).width + 20;
+  screen.target().text(fui::Rect{statusRow.x, static_cast<int16_t>(panelY),
+                                 static_cast<int16_t>(std::max(0, statusRow.width - notesWidth - gap)),
+                                 static_cast<int16_t>(statusHeight)},
                        status, statusStyle);
+  const fui::Rect notesRect{static_cast<int16_t>(statusRow.right() - notesWidth), static_cast<int16_t>(panelY),
+                            static_cast<int16_t>(notesWidth), static_cast<int16_t>(statusHeight)};
+  screen.target().text(notesRect, tr(STR_SUDOKU_NOTES), notesStyle);
+  if (game.notesMode()) fui::drawTextUnderline(screen.target(), notesRect, tr(STR_SUDOKU_NOTES), notesStyle);
+  screen.frame().hit(notesRect, Notes, 0, fui::InputTouch);
   const int keysY = layout.keysY;
   char text[2] = {0, 0};
   for (int i = 0; i < 9; ++i) {
@@ -328,19 +329,13 @@ void SudokuActivity::buildScreen(UiScreen& screen) {
     const int x = panelX + panelWidth * column / columns;
     const int right = panelX + panelWidth * (column + 1) / columns;
     text[0] = static_cast<char>('1' + i);
-    drawButton(screen,
-               fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(keysY + row * controlHeight),
-                         static_cast<int16_t>(right - x), static_cast<int16_t>(controlHeight)},
-               text, Digit, i + 1, focus == i + 81);
+    const fui::Rect key{static_cast<int16_t>(x), static_cast<int16_t>(keysY + row * layout.keyHeight),
+                        static_cast<int16_t>(right - x), static_cast<int16_t>(layout.keyHeight)};
+    auto digitStyle = screen.theme().bodyText;
+    digitStyle.align = fui::TextAlign::Center;
+    digitStyle.bold = input.digit() == i + 1;
+    screen.target().text(key, text, digitStyle);
+    if (input.digit() == i + 1) fui::drawTextUnderline(screen.target(), key, text, digitStyle);
+    screen.frame().hit(key, Digit, i + 1, fui::InputTouch | fui::InputLongPress);
   }
-  const int toolsY = layout.toolsY;
-  const int half = panelWidth / 2;
-  drawButton(screen,
-             fui::Rect{static_cast<int16_t>(panelX), static_cast<int16_t>(toolsY), static_cast<int16_t>(half),
-                       static_cast<int16_t>(controlHeight)},
-             tr(STR_SUDOKU_NOTES), Notes, 0, game.notesMode(), focus == 90);
-  drawButton(screen,
-             fui::Rect{static_cast<int16_t>(panelX + half), static_cast<int16_t>(toolsY),
-                       static_cast<int16_t>(panelWidth - half), static_cast<int16_t>(controlHeight)},
-             tr(STR_SUDOKU_ERASE), Erase, 0, focus == 91);
 }
