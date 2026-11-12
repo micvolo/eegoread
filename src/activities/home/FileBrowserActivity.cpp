@@ -11,8 +11,8 @@
 #include <functional>
 
 #include "ClippingStore.h"
-#include "CrossPointSettings.h"
-#include "CrossPointState.h"
+#include "EegoreadSettings.h"
+#include "EegoreadState.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "activities/util/ConfirmationActivity.h"

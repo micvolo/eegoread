@@ -6,7 +6,7 @@
 // de-link) can't use its SPI card path. This adapter implements SdFat's
 // FsBlockDeviceInterface on top of the ESP-IDF `sdmmc` host + `sdmmc_cmd` sector
 // API, so a plain FsVolume mounts on it and hands back ordinary FsFile objects —
-// the public SDCardManager API (and CrossPoint's HalFile, which stores FsFile by
+// the public SDCardManager API (and Eegoread's HalFile, which stores FsFile by
 // value) keeps working unchanged. Only compiled when FREEINK_SD_SDMMC is set.
 //
 // Hardware-validated in 1-bit mode on the Xteink X4 Pro (ESP32-S3, SSD1677 build);

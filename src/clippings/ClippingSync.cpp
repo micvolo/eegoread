@@ -159,7 +159,7 @@ bool clippingSync::run(const std::string& bookPath, const std::string& documentH
   // Probe the extension before any upload, even when the user explicitly enabled it.
   if (!request(*http, url + "?cursor=0&limit=1&format=reader", buffer.get(), doc) ||
       doc["sync_version"].as<unsigned>() != 2) {
-    LOG_ERR("CLIP", "Clipping sync requires a compatible crosspoint-sync server");
+    LOG_ERR("CLIP", "Clipping sync requires a compatible eegoread-sync server");
     return false;
   }
   if (!CLIPPINGS.prepareSync()) return false;

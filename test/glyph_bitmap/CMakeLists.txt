@@ -1,3 +1,3 @@
 add_executable(GlyphBitmapTest GlyphBitmapTest.cpp)
-target_link_libraries(GlyphBitmapTest PRIVATE crosspoint_test_common GTest::gtest_main)
+target_link_libraries(GlyphBitmapTest PRIVATE eegoread_test_common GTest::gtest_main)
 gtest_discover_tests(GlyphBitmapTest)

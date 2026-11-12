@@ -10,7 +10,7 @@ target_include_directories(LibraryIndexFileTest PRIVATE
 )
 
 target_link_libraries(LibraryIndexFileTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

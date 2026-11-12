@@ -169,8 +169,7 @@ class HalFile::Impl {
   // under StorageLock or it races SdSpiCard::m_spiActive across tasks and
   // trips FreeRTOS's xTaskPriorityDisinherit assert. The FsFile member
   // destructor (DESTRUCTOR_CLOSES_FILE=1) will close() again after the lock
-  // releases, but close() on an already-closed FsFile is a no-op. See SdFat
-  // issue #518 and the HAL note in CLAUDE.md.
+  // releases, but close() on an already-closed FsFile is a no-op.
   ~Impl() {
     HalStorage::StorageLock lock;
     file.close();

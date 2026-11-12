@@ -139,7 +139,7 @@ std::vector<uint8_t> rotate(const std::vector<uint8_t>& g, int w, int h, int tur
   return r;
 }
 
-std::string frameStatePath() { return "/tmp/crosspoint-sim-" + std::to_string(gPort) + ".frame"; }
+std::string frameStatePath() { return "/tmp/eegoread-sim-" + std::to_string(gPort) + ".frame"; }
 
 void saveFrameForRestart() {
   std::lock_guard<std::mutex> lk(frameMutex);
@@ -542,8 +542,8 @@ bool wokeFromSleep() { return gWoke; }
 void restartProcess(bool wake) {
   saveFrameForRestart();
   fflush(stderr);
-  setenv("CROSSPOINT_SIM_WAKE", wake ? "1" : "0", 1);
-  setenv("CROSSPOINT_SIM_RESTORE_FRAME", "1", 1);
+  setenv("EEGOREAD_SIM_WAKE", wake ? "1" : "0", 1);
+  setenv("EEGOREAD_SIM_RESTORE_FRAME", "1", 1);
   std::vector<char*> argv;
   for (auto& a : gArgs) argv.push_back(a.data());
   argv.push_back(nullptr);
@@ -596,7 +596,7 @@ void startHttpServer(int port) {
       std::thread(handle, fd).detach();
     }
   }).detach();
-  fprintf(stderr, "[SIM] CrossPoint simulator: http://localhost:%d\n", port);
+  fprintf(stderr, "[SIM] Eegoread simulator: http://localhost:%d\n", port);
 }
 
 }  // namespace sim
@@ -610,11 +610,11 @@ int main(int argc, char** argv) {
     if (a == "--port" && i + 1 < argc) gPort = atoi(argv[++i]);
     if (a == "--sd" && i + 1 < argc) gSdRoot = argv[++i];
   }
-  if (const char* sd = getenv("CROSSPOINT_SIM_SD")) gSdRoot = sd;
-  if (const char* w = getenv("CROSSPOINT_SIM_WAKE")) gWoke = strcmp(w, "1") == 0;
-  if (const char* r = getenv("CROSSPOINT_SIM_RESTORE_FRAME"); r && strcmp(r, "1") == 0) loadFrameAfterRestart();
-  unsetenv("CROSSPOINT_SIM_WAKE");
-  unsetenv("CROSSPOINT_SIM_RESTORE_FRAME");
+  if (const char* sd = getenv("EEGOREAD_SIM_SD")) gSdRoot = sd;
+  if (const char* w = getenv("EEGOREAD_SIM_WAKE")) gWoke = strcmp(w, "1") == 0;
+  if (const char* r = getenv("EEGOREAD_SIM_RESTORE_FRAME"); r && strcmp(r, "1") == 0) loadFrameAfterRestart();
+  unsetenv("EEGOREAD_SIM_WAKE");
+  unsetenv("EEGOREAD_SIM_RESTORE_FRAME");
 
   sim::startHttpServer(gPort);
   setup();

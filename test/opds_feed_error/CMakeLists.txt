@@ -7,7 +7,7 @@ target_include_directories(OpdsFeedErrorTest PRIVATE
 )
 
 target_link_libraries(OpdsFeedErrorTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

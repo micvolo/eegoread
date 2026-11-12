@@ -3,7 +3,7 @@
  * name: serif_ui_small
  * size: 10
  * mode: 1-bit
- * Command used: crosspoint/lib/EpdFont/scripts/fontconvert.py serif_ui_small 10 crosspoint/lib/EpdFont/builtinFonts/source/NotoSerif/NotoSerif-Regular.ttf
+ * Command used: eegoread/lib/EpdFont/scripts/fontconvert.py serif_ui_small 10 eegoread/lib/EpdFont/builtinFonts/source/NotoSerif/NotoSerif-Regular.ttf
  */
 #pragma once
 #include "EpdFontData.h"

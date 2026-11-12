@@ -4,7 +4,7 @@ Import("env")
 
 
 PROJECT_DIR = Path(env.subst("$PROJECT_DIR"))
-MARKER = "/* CrossPoint wolfSSL compatibility overrides */"
+MARKER = "/* Eegoread wolfSSL compatibility overrides */"
 OVERRIDES = f"""
 
 {MARKER}
@@ -29,10 +29,13 @@ OVERRIDES = f"""
 
 
 def patch_user_settings(path: Path) -> None:
-    text = path.read_text()
+    original = path.read_text()
+    text = original
     if MARKER in text:
         text = text.split(MARKER, 1)[0].rstrip()
-    path.write_text(text + OVERRIDES + "\n")
+    updated = text + OVERRIDES + "\n"
+    if updated != original:
+        path.write_text(updated)
     print(f"Patched wolfSSL settings: {path.relative_to(PROJECT_DIR)}")
 
 

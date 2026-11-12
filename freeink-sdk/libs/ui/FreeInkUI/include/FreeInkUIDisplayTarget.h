@@ -3,7 +3,7 @@
 // Native framebuffer DrawTarget — renders FreeInkUI with NO external graphics
 // library. This is the default render path for SDK apps: it needs only a raw
 // 1-bit framebuffer you already own (e.g. FreeInkDisplay::getFrameBuffer()), so
-// nothing here depends on CrossPoint's GfxRenderer (that adapter,
+// nothing here depends on Eegoread's GfxRenderer (that adapter,
 // FreeInkUIGfxRenderer.h, stays an opt-in for firmwares that ship GfxRenderer).
 // Being dependency-free, the exact same drawing code runs in host unit tests.
 //
@@ -26,7 +26,7 @@
 // X3/X4) defaults to Portrait so a held-tall e-reader reads upright, while a
 // portrait-native panel keeps its native orientation. Pass an explicit
 // Orientation to the 5-arg overload to override (the rotation transforms match
-// CrossPoint's GfxRenderer: Portrait = 90° CW).
+// Eegoread's GfxRenderer: Portrait = 90° CW).
 
 #include <FreeInkUI.h>
 #include <FreeInkUIFont.h>
@@ -327,7 +327,7 @@ class DisplayTarget final : public DrawTarget {
     if (!fb_ || !clip_.contains(x, y)) return;
     if (x < 0 || y < 0 || x >= w_ || y >= h_ || color == Color::Transparent) return;
     // Rotate the logical pixel into panel-native space. Transforms match
-    // CrossPoint's GfxRenderer::rotateCoordinates so "up" agrees across stacks.
+    // Eegoread's GfxRenderer::rotateCoordinates so "up" agrees across stacks.
     int16_t px;
     int16_t py;
     switch (orientation_) {

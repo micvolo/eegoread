@@ -27,8 +27,8 @@ struct KOReaderMetadata {
 };
 
 /**
- * Rich CrossPoint position sent alongside progress uploads. Maps 1:1 onto the
- * crosspoint-sync extended `position` object (see crosspoint-sync docs/API.md).
+ * Rich Eegoread position sent alongside progress uploads. Maps 1:1 onto the
+ * eegoread-sync extended `position` object (see eegoread-sync docs/API.md).
  * It is transmitted only when the selected server type supports rich progress.
  * These fields remain layout-dependent compatibility hints; the standard XPath
  * is the content anchor.

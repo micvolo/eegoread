@@ -15,7 +15,7 @@
 // N of the 16-bit value = expander pin "IO(N+1)" (schematic PYG(N+1)).
 //
 // The device answers at 0x6F or 0x4F depending on its ADD_SET strap (official
-// schematic says 0x4F, the crosspoint-reader-mono bring-up saw 0x6F) — begin()
+// schematic says 0x4F, the eegoread-reader-mono bring-up saw 0x6F) — begin()
 // probes both and caches whichever responds.
 
 #include <Arduino.h>

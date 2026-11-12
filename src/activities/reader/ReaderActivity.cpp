@@ -11,8 +11,8 @@
 #include <cctype>
 #include <cstdio>
 
-#include "CrossPointSettings.h"
-#include "CrossPointState.h"
+#include "EegoreadSettings.h"
+#include "EegoreadState.h"
 #include "EpubReaderActivity.h"
 #include "ReaderUtils.h"
 #include "RecentBooksStore.h"

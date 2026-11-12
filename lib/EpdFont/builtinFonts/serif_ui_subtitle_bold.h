@@ -3,7 +3,7 @@
  * name: serif_ui_subtitle_bold
  * size: 13
  * mode: 1-bit
- * Command used: crosspoint/lib/EpdFont/scripts/fontconvert.py serif_ui_subtitle_bold 13 crosspoint/lib/EpdFont/builtinFonts/source/NotoSerif/NotoSerif-Bold.ttf
+ * Command used: eegoread/lib/EpdFont/scripts/fontconvert.py serif_ui_subtitle_bold 13 eegoread/lib/EpdFont/builtinFonts/source/NotoSerif/NotoSerif-Bold.ttf
  */
 #pragma once
 #include "EpdFontData.h"

@@ -28,7 +28,7 @@ target_include_directories(EmDashLineBreakingTest PRIVATE
 )
 
 target_link_libraries(EmDashLineBreakingTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

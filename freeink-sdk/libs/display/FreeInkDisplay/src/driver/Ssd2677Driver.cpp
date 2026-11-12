@@ -151,7 +151,7 @@ void Ssd2677Driver::begin(EpdBus& bus) {
   _needsInitialFull = true;
   // Retained old-plane: this panel takes old+new as one 2bpp burst, so the old
   // plane must exactly equal what is physically on the glass. The host can't
-  // supply it — CrossPoint builds single-buffer (EINK_DISPLAY_SINGLE_BUFFER_MODE),
+  // supply it — Eegoread builds single-buffer (EINK_DISPLAY_SINGLE_BUFFER_MODE),
   // so `prev` is always null — so the driver keeps its own, exactly like stock
   // (its old buffer at obj+0x1020). Seed it white (0xFF), matching stock's
   // FUN_4200b07c(obj, 0xFF) in panel begin, so the first full clears any image.
@@ -309,7 +309,7 @@ void Ssd2677Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, co
   // AA mode is a gray frame, so forcing a full on the following page flashed the
   // whole screen black on every page turn. The retained `_old` still holds the
   // B/W base drawn before this overlay, so the next page diffs against it
-  // correctly; CrossPoint schedules its own periodic full refreshes to clean any
+  // correctly; Eegoread schedules its own periodic full refreshes to clean any
   // AA-edge residual (stock does the same — its gray present sets no full flag).
 }
 

@@ -6,8 +6,8 @@
  * Two modes, selected by the embedding project:
  *  - CONTENT_EXTERNAL_MINIZ (device build): bind to the host application's
  *    already-linked miniz instead of compiling a second copy (two copies in one
- *    image corrupt inflate). CrossPoint's lib/miniz/src/MinizConfig.h prefixes
- *    only tinfl_decompress* and mz_crc32/adler32/free with crosspoint_ and
+ *    image corrupt inflate). Eegoread's lib/miniz/src/MinizConfig.h prefixes
+ *    only tinfl_decompress* and mz_crc32/adler32/free with eegoread_ and
  *    exports the mz_inflate* zlib API under plain names; we mirror that rename
  *    set EXACTLY so the linker binds to its definitions.
  *  - standalone (host tests): compile our own vendored copy under a content_
@@ -24,13 +24,13 @@
 #if defined(CONTENT_EXTERNAL_MINIZ)
 
 // Match the host application's MinizConfig.h rename set exactly.
-#define tinfl_decompress crosspoint_tinfl_decompress
-#define tinfl_decompress_mem_to_heap crosspoint_tinfl_decompress_mem_to_heap
-#define tinfl_decompress_mem_to_mem crosspoint_tinfl_decompress_mem_to_mem
-#define tinfl_decompress_mem_to_callback crosspoint_tinfl_decompress_mem_to_callback
-#define mz_crc32 crosspoint_mz_crc32
-#define mz_adler32 crosspoint_mz_adler32
-#define mz_free crosspoint_mz_free
+#define tinfl_decompress eegoread_tinfl_decompress
+#define tinfl_decompress_mem_to_heap eegoread_tinfl_decompress_mem_to_heap
+#define tinfl_decompress_mem_to_mem eegoread_tinfl_decompress_mem_to_mem
+#define tinfl_decompress_mem_to_callback eegoread_tinfl_decompress_mem_to_callback
+#define mz_crc32 eegoread_mz_crc32
+#define mz_adler32 eegoread_mz_adler32
+#define mz_free eegoread_mz_free
 // mz_inflate*, tinfl_decompressor_alloc/free, mz_uncompress*, mz_error,
 // mz_version, miniz_def_*: the host exports these under plain names — leave
 // them unprefixed so we bind to its definitions.

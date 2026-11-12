@@ -108,7 +108,7 @@ class Uc8279Driver : public PanelDriver {
   bool _forceFullSyncNext = false;
   // Boot initial-full budget: force GC (strong clear) for this many content
   // paints after begin(), so the first screen after the splash is a real clear
-  // even though CrossPoint requests it as FAST. Matches the UC8253 X3 sibling.
+  // even though Eegoread requests it as FAST. Matches the UC8253 X3 sibling.
   uint8_t _initialFullsRemaining = 0;
 
   // Grayscale state (mirrors the UC8253 sibling): _inGrayscaleMode means the

@@ -10,7 +10,7 @@ target_include_directories(HtmlToPlainTextTest PRIVATE
 )
 
 target_link_libraries(HtmlToPlainTextTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

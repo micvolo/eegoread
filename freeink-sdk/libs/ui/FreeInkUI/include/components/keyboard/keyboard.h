@@ -9,7 +9,7 @@ namespace ui {
 
 constexpr int16_t QWERTY_KEY_SHIFT = -1;
 constexpr int16_t QWERTY_KEY_MODE = -2;
-// -3 is taken by app-defined keys downstream (CrossPoint's URL panel toggle),
+// -3 is taken by app-defined keys downstream (Eegoread's URL panel toggle),
 // so the script switch takes -4.
 constexpr int16_t QWERTY_KEY_LANG = -4;
 constexpr int16_t QWERTY_KEY_BACKSPACE = 8;

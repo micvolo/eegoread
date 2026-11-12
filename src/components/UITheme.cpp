@@ -21,32 +21,32 @@
 UITheme UITheme::instance;
 
 UITheme::UITheme() {
-  auto themeType = static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme);
+  auto themeType = static_cast<EegoreadSettings::UI_THEME>(SETTINGS.uiTheme);
   setTheme(themeType);
 }
 
 void UITheme::reload() {
-  auto themeType = static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme);
+  auto themeType = static_cast<EegoreadSettings::UI_THEME>(SETTINGS.uiTheme);
   setTheme(themeType);
 }
 
 bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes > 0; }
 
-bool UITheme::hasCoverGridHome() { return SETTINGS.uiTheme == CrossPointSettings::COVER_GRID && supportsCoverGrid(); }
+bool UITheme::hasCoverGridHome() { return SETTINGS.uiTheme == EegoreadSettings::COVER_GRID && supportsCoverGrid(); }
 
 void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
 
-void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-  if (type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;
+void UITheme::setTheme(EegoreadSettings::UI_THEME type) {
+  if (type == EegoreadSettings::COVER_GRID && !supportsCoverGrid()) type = EegoreadSettings::LYRA;
 
   switch (type) {
-    case CrossPointSettings::UI_THEME::CLASSIC:
+    case EegoreadSettings::UI_THEME::CLASSIC:
       LOG_DBG("UI", "Using Classic theme");
       currentTheme = std::make_unique<BaseTheme>();
       currentMetrics = &BaseMetrics::values;
       break;
-    case CrossPointSettings::UI_THEME::COVER_GRID:
-    case CrossPointSettings::UI_THEME::LYRA: {
+    case EegoreadSettings::UI_THEME::COVER_GRID:
+    case EegoreadSettings::UI_THEME::LYRA: {
       // The cover home owns its screen-lifetime UI state; other screens retain Lyra styling.
       auto theme = makeUniqueNoThrow<LyraTheme>();
       if (!theme) {
@@ -58,12 +58,12 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       LOG_DBG("UI", "Using Lyra theme");
       break;
     }
-    case CrossPointSettings::UI_THEME::ROUNDEDRAFF:
+    case EegoreadSettings::UI_THEME::ROUNDEDRAFF:
       LOG_DBG("UI", "Using RoundedRaff theme");
       currentTheme = std::make_unique<RoundedRaffTheme>();
       currentMetrics = &RoundedRaffMetrics::values;
       break;
-    case CrossPointSettings::UI_THEME::LYRA_3_COVERS:
+    case EegoreadSettings::UI_THEME::LYRA_3_COVERS:
       LOG_DBG("UI", "Using Lyra 3 Covers theme");
       currentTheme = std::make_unique<Lyra3CoversTheme>();
       currentMetrics = &Lyra3CoversMetrics::values;

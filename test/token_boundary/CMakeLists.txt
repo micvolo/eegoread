@@ -9,7 +9,7 @@ target_include_directories(TokenBoundaryTest PRIVATE
 )
 
 target_link_libraries(TokenBoundaryTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

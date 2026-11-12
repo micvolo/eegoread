@@ -317,7 +317,7 @@ static const Ssd1677Config& ssd1677PiccoConfig() {
 // clock/analog on every refresh. SAFE ONLY on panels that honor 0x1C as a true
 // partial update; on panels where 0x1C silently promotes to the FULL waveform
 // this is a big regression, so leave fastSeqOverride != 0 there. Validated on
-// the Xteink X4 (the CrossPoint community-sdk drives that exact panel with 0x1C).
+// the Xteink X4 (the Eegoread community-sdk drives that exact panel with 0x1C).
 static Ssd1677Config fastDuRefreshShortcut(Ssd1677Config base) {
   base.fastSeqOverride = 0;  // 0 -> incremental CTRL2=0x1C DU path
   return base;
@@ -687,7 +687,7 @@ void Ssd1677Driver::displayImpl(EpdBus& bus, const uint8_t* fb, const uint8_t* p
     //
     // Runs for turnOff requests too. The waveform a paint needs is independent of
     // whether the rails drop afterwards, and a caller that powers down on every
-    // refresh (CrossPoint's sunlight fading fix) would otherwise never reach this
+    // refresh (Eegoread's sunlight fading fix) would otherwise never reach this
     // one-shot at all, leaving the sleep screen on the glass after every wake.
     if (mode == RefreshMode::Fast) {
       mode = (_cfg.halfSeqOverride != 0) ? RefreshMode::Half : RefreshMode::Full;

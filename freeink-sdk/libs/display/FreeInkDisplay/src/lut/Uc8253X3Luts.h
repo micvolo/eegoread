@@ -1,7 +1,7 @@
 #pragma once
 
 // UC8253 (Xteink X3) waveform LUTs — 43 bytes each, relocated verbatim from the
-// community-sdk `main` lineage (the production X3 implementation crosspoint
+// community-sdk `main` lineage (the production X3 implementation eegoread
 // ships). Six banks, each VCOM + the four transition LUTs (ww/bw/wb/bb):
 //   _normal    : community differential BW page-turn (clean fast diffs)
 //   _half      : scrub bank (WW==BW, WB==BB) to reset after AA grayscale

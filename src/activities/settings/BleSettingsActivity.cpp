@@ -7,7 +7,7 @@
 #include <cstring>
 #include <iterator>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "I18nKeys.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"

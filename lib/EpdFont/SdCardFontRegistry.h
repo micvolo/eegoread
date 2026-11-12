@@ -78,7 +78,7 @@ class SdCardFontRegistry {
   int getFamilyIndex(const std::string& name) const;
   int getFamilyCount() const { return static_cast<int>(families_.size()); }
 
-#if CROSSPOINT_VECTOR_FONTS
+#if EEGOREAD_VECTOR_FONTS
   // FtFont::ReadFn over a HalFile* ctx (absolute-offset reads; count 0 is a
   // seek probe). Shared by face inspection here and streamed TTF sources
   // (SdCardFontSystem).
@@ -92,7 +92,7 @@ class SdCardFontRegistry {
   // True when `filename` is exactly "<family>_<size>.cpfont", the name
   // filePath() rebuilds without a stored string.
   static bool isCanonicalCpfontName(const char* filename, const std::string& family, uint8_t size);
-#if CROSSPOINT_VECTOR_FONTS
+#if EEGOREAD_VECTOR_FONTS
   // Match a loose vector font filename (.ttf/.otf/.ttc, case-insensitive) and
   // return the length of the base name (extension stripped) in `baseLen`.
   static bool parseVectorFontName(const char* filename, size_t& baseLen);

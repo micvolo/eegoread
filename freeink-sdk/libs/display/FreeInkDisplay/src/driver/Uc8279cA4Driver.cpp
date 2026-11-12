@@ -218,7 +218,7 @@ void Uc8279cA4Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* pre
     // Stock's production fast (DU) waveform.
     loadFastLut(bus);
   } else {
-    // HALF is CrossPoint's periodic ghost-cleanup cadence on this target.
+    // HALF is Eegoread's periodic ghost-cleanup cadence on this target.
     // Treat it as a complete refresh.
     loadFullLut(bus);
   }

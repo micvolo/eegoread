@@ -13,7 +13,7 @@
 #include <cstdlib>
 
 #include "ClippingStore.h"
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityResult.h"
 #include "clippings/ClippingText.h"

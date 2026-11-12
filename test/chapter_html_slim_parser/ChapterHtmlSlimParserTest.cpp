@@ -83,13 +83,13 @@ class ChapterHtmlSlimParserTest : public ::testing::TestWithParam<const char*> {
     const std::string html = "<html><body>" + body + "</body></html>";
     const std::string testId = std::to_string(std::hash<std::string>{}(html));
     const auto tempDir = std::filesystem::temp_directory_path();
-    filepath = (tempDir / ("crosspoint-clipping-paragraphs-" + testId + ".xhtml")).string();
+    filepath = (tempDir / ("eegoread-clipping-paragraphs-" + testId + ".xhtml")).string();
     {
       HalFile file;
       EXPECT_TRUE(file.open(filepath.c_str(), "wb"));
       EXPECT_EQ(file.write(html.data(), html.size()), html.size());
     }
-    const auto cachePath = (tempDir / ("crosspoint-clipping-paragraphs-" + testId + ".bin")).string();
+    const auto cachePath = (tempDir / ("eegoread-clipping-paragraphs-" + testId + ".bin")).string();
     std::string selected;
     uint32_t previousEnd = 0;
     bool paragraphStartPending = false;
@@ -179,7 +179,7 @@ TEST_F(ChapterHtmlSlimParserTest, StreamsGifDimensionsWithoutExtractingPayload) 
   parser.epub = std::make_shared<Epub>();
   parser.epub->imageBytes = {'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0};
   parser.imageRendering = 0;
-  const auto imagePath = std::filesystem::temp_directory_path() / "crosspoint-gif-probe-0.gif";
+  const auto imagePath = std::filesystem::temp_directory_path() / "eegoread-gif-probe-0.gif";
   std::filesystem::remove(imagePath);
   parser.imageBasePath = imagePath.string().substr(0, imagePath.string().size() - 5);
   Epub::enableGifProbeForTest = true;
@@ -210,7 +210,7 @@ TEST_F(ChapterHtmlSlimParserTest, AbandonedLayoutStopsExtractingLines) {
 class ParserStopTest : public ChapterHtmlSlimParserTest {};
 
 TEST_P(ParserStopTest, PageCallbackStopsParsingAndClosesFile) {
-  filepath = (std::filesystem::temp_directory_path() / "crosspoint-parser-stop.xhtml").string();
+  filepath = (std::filesystem::temp_directory_path() / "eegoread-parser-stop.xhtml").string();
   std::string html = "<html><body>";
   for (int i = 0; i < 100; ++i) html += GetParam();
   html += "</body></html>";
@@ -417,7 +417,7 @@ TEST_F(ChapterHtmlSlimParserTest, BlockFontScaleInheritsAndUsesHeadingDefaults) 
 }
 
 TEST_F(ChapterHtmlSlimParserTest, PageImageDeserializeRejectsMissingImageBlock) {
-  const auto path = std::filesystem::temp_directory_path() / "crosspoint-missing-image-cache.bin";
+  const auto path = std::filesystem::temp_directory_path() / "eegoread-missing-image-cache.bin";
   {
     HalFile output;
     ASSERT_TRUE(output.open(path.c_str(), "wb"));
@@ -866,7 +866,7 @@ TEST_F(ChapterBlockDecorationTest, InheritUsesSemanticParentEmphasisAndRestoresS
 }
 
 TEST_F(ChapterBlockDecorationTest, FontInheritanceUsesWinningCssRuleBeforeInlineOverride) {
-  const auto path = std::filesystem::temp_directory_path() / "crosspoint-font-inheritance.css";
+  const auto path = std::filesystem::temp_directory_path() / "eegoread-font-inheritance.css";
   {
     HalFile output;
     ASSERT_TRUE(output.open(path.c_str(), "wb"));
@@ -1109,7 +1109,7 @@ TEST_F(ChapterBlockDecorationTest, MultiWordSpanStaysText) {
 }
 
 TEST_F(ChapterBlockDecorationTest, FirstLetterRuleCapturesQuoteAndLetter) {
-  const auto cssPath = std::filesystem::temp_directory_path() / "crosspoint-first-letter.css";
+  const auto cssPath = std::filesystem::temp_directory_path() / "eegoread-first-letter.css";
   {
     HalFile output;
     ASSERT_TRUE(output.open(cssPath.c_str(), "wb"));
@@ -1414,7 +1414,7 @@ TEST_F(ChapterInlineSizeTest, MixedSizesWithinALineSurviveTheCache) {
   EXPECT_EQ(block.wordFontId(1, NOTOSANS_14_FONT_ID), NOTOSANS_12_FONT_ID);
   EXPECT_EQ(block.wordFontId(3, NOTOSANS_14_FONT_ID), NOTOSANS_16_FONT_ID);
 
-  const auto path = std::filesystem::temp_directory_path() / "crosspoint-word-fonts.bin";
+  const auto path = std::filesystem::temp_directory_path() / "eegoread-word-fonts.bin";
   {
     HalFile output;
     ASSERT_TRUE(output.open(path.c_str(), "wb"));
@@ -1469,7 +1469,7 @@ TEST_F(ChapterInlineSizeTest, UniformLinesCarryNoWordFonts) {
 
 TEST_F(ChapterTableBorderTest, ScansColumnWidthsFromMarkup) {
   renderer.sdFont = true;
-  const auto path = std::filesystem::temp_directory_path() / "crosspoint-table-scan.xhtml";
+  const auto path = std::filesystem::temp_directory_path() / "eegoread-table-scan.xhtml";
   {
     HalFile output;
     ASSERT_TRUE(output.open(path.c_str(), "wb"));
@@ -2077,7 +2077,7 @@ TEST(TextSpacingLayout, CachedPageRestoresSpacing) {
   ParsedText text(false, false, style);
   text.addWord("一二三", EpdFontFamily::REGULAR);
   text.addWord("四五", EpdFontFamily::REGULAR);
-  const auto path = (std::filesystem::temp_directory_path() / "crosspoint-text-spacing.bin").string();
+  const auto path = (std::filesystem::temp_directory_path() / "eegoread-text-spacing.bin").string();
   unsigned lines = 0;
   text.layoutAndExtractLines(
       renderer, 0, 200,

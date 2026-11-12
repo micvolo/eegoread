@@ -10,7 +10,7 @@ target_include_directories(LigatureGuardTest PRIVATE
 )
 
 target_link_libraries(LigatureGuardTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

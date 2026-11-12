@@ -25,7 +25,7 @@ class CssParserTest : public ::testing::Test {
  protected:
   void SetUp() override {
     const auto* info = ::testing::UnitTest::GetInstance()->current_test_info();
-    directory_ = fs::temp_directory_path() / "crosspoint_css_parser_test" / info->name();
+    directory_ = fs::temp_directory_path() / "eegoread_css_parser_test" / info->name();
     fs::remove_all(directory_);
     fs::create_directories(directory_);
     Storage.clearFailures();

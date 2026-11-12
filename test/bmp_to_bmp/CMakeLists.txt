@@ -9,5 +9,5 @@ target_include_directories(BmpToBmpTest PRIVATE
   ${REPO_ROOT}/lib/GifSupport
   ${REPO_ROOT}/lib/GfxRenderer
   ${REPO_ROOT}/lib/Memory)
-target_link_libraries(BmpToBmpTest PRIVATE crosspoint_test_common GTest::gtest_main)
+target_link_libraries(BmpToBmpTest PRIVATE eegoread_test_common GTest::gtest_main)
 gtest_discover_tests(BmpToBmpTest)

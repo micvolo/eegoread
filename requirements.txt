@@ -1,2 +1,1 @@
--r lib/EpdFont/scripts/requirements.txt
--r scripts/requirements.txt
+pioarduino==6.1.19

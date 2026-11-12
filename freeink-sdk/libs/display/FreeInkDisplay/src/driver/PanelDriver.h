@@ -69,7 +69,7 @@ class PanelDriver {
   // front. Must agree with what displayStart() actually returns.
   virtual bool supportsAsyncDisplay() const { return false; }
 
-  // Two-call refresh split (CrossPoint EInkDisplay::triggerDisplay/completeDisplay).
+  // Two-call refresh split (Eegoread EInkDisplay::triggerDisplay/completeDisplay).
   // For the shadowed async path the facade passes its own baseline copy as
   // `prev`, so the live fb may be redrawn immediately; otherwise `fb` must
   // stay intact until displayFinish() returns:
@@ -86,7 +86,7 @@ class PanelDriver {
   // The default is the fully-blocking display() (returns false), so a driver
   // gains the split only by overriding both. SSD1677 (X4) keeps the default:
   // its refresh is short and its post-waveform RED re-seed already lives inside
-  // display(), matching CrossPoint's "X4 completes inline" behavior.
+  // display(), matching Eegoread's "X4 completes inline" behavior.
   virtual bool displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t* prev, RefreshMode mode, bool turnOff) {
     display(bus, fb, prev, mode, turnOff);
     return false;

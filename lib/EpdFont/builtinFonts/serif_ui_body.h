@@ -3,7 +3,7 @@
  * name: serif_ui_body
  * size: 15
  * mode: 1-bit
- * Command used: crosspoint/lib/EpdFont/scripts/fontconvert.py serif_ui_body 15 crosspoint/lib/EpdFont/builtinFonts/source/NotoSerif/NotoSerif-Regular.ttf
+ * Command used: eegoread/lib/EpdFont/scripts/fontconvert.py serif_ui_body 15 eegoread/lib/EpdFont/builtinFonts/source/NotoSerif/NotoSerif-Regular.ttf
  */
 #pragma once
 #include "EpdFontData.h"

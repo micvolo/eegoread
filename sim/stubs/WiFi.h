@@ -83,7 +83,7 @@ class WiFiClass {
   bool setSleep(bool) { return true; }
   bool setSleep(wifi_ps_type_t) { return true; }
   bool setHostname(const char*) { return true; }
-  const char* getHostname() { return "crosspoint-sim"; }
+  const char* getHostname() { return "eegoread-sim"; }
   bool setAutoReconnect(bool) { return true; }
   void persistent(bool) {}
   void setSortMethod(wifi_sort_method_t) {}

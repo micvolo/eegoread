@@ -70,7 +70,7 @@ namespace freeink {
 // on the real completion edge, not on the idle->busy transition or SPI noise.
 // File-static so the plain-C ISR can reach it; only one panel is ever active at
 // a time, so a single instance is safe. DRAM_ATTR keeps it out of flash for the
-// IRAM_ATTR ISR. Ported from the CrossPoint community-sdk EInkDisplay.
+// IRAM_ATTR ISR. Ported from the Eegoread community-sdk EInkDisplay.
 static DRAM_ATTR SemaphoreHandle_t s_epdRefreshDone = nullptr;
 
 static void IRAM_ATTR epdBusyIsr() {
@@ -400,7 +400,7 @@ void EpdBus::waitRefreshComplete(const char* tag) {
   // Keep refresh assertion grace even when command waits use the faster
   // ready-level policy. Both polling fallbacks must still catch a late BUSY.
   const BusyPolarity refreshPolarity = _busy == BusyPolarity::ActiveLowReady ? BusyPolarity::ActiveLow : _busy;
-  // A host that installed a busy-wait slice hook (e.g. CrossPoint light-sleeping
+  // A host that installed a busy-wait slice hook (e.g. Eegoread light-sleeping
   // through the refresh) must keep the polling path: waitBusy() invokes the slice
   // hook on each idle step, while this ISR path sleeps the task on a semaphore and
   // never calls it. Bypassing the hook costs that host its power policy (~9% more

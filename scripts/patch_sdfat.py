@@ -1,5 +1,5 @@
 """
-PlatformIO post: script: apply CrossPoint's SdFat patches via `git apply`.
+PlatformIO post: script: apply Eegoread's SdFat patches via `git apply`.
 
 The patches in `scripts/sdfat_patches/` make USE_SEPARATE_FAT_CACHE
 overridable, invalidate the sector cache after a failed read, and write the

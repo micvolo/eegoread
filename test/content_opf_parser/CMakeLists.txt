@@ -13,7 +13,7 @@ target_include_directories(ContentOpfParserTest PRIVATE
 )
 
 target_link_libraries(ContentOpfParserTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   EXPAT::EXPAT
   GTest::gtest_main
 )

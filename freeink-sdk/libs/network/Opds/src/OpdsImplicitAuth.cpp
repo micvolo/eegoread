@@ -71,7 +71,7 @@ bool opdsImplicitAuthenticate(const std::string& authenticateUrl, const std::str
       LOG_ERR("OPDS", "Implicit auth: bad URL");
       return false;
     }
-    http.setUserAgent("CrossPoint-ESP32-" CROSSPOINT_VERSION);
+    http.setUserAgent("Eegoread-ESP32-" EEGOREAD_VERSION);
     const std::string host = hostOf(url);
     const std::string cookies = jar.headerFor(host);
     if (!cookies.empty()) http.addHeader("Cookie", cookies);

@@ -8,7 +8,7 @@ target_include_directories(ReaderSessionTest PRIVATE
 )
 
 target_link_libraries(ReaderSessionTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

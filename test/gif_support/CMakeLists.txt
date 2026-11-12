@@ -21,7 +21,7 @@ add_executable(GifSupportTest GifSupportTest.cpp PixelCacheTest.cpp GifDecoderTe
 target_include_directories(GifSupportTest PRIVATE
   ${REPO_ROOT}/lib/GifSupport
   ${REPO_ROOT}/test/chapter_html_slim_parser/stubs)
-target_link_libraries(GifSupportTest PRIVATE crosspoint_test_common GTest::gtest_main animatedgif_host)
+target_link_libraries(GifSupportTest PRIVATE eegoread_test_common GTest::gtest_main animatedgif_host)
 gtest_discover_tests(GifSupportTest)
 add_test(NAME PatchAnimatedGif COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/test_patch_animatedgif.py)
 
@@ -35,5 +35,5 @@ target_include_directories(GifBmpTest PRIVATE
   ${REPO_ROOT}/lib/GifSupport
   ${REPO_ROOT}/lib/GfxRenderer
   ${REPO_ROOT}/lib/Memory)
-target_link_libraries(GifBmpTest PRIVATE crosspoint_test_common GTest::gtest_main animatedgif_host)
+target_link_libraries(GifBmpTest PRIVATE eegoread_test_common GTest::gtest_main animatedgif_host)
 gtest_discover_tests(GifBmpTest)

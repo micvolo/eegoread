@@ -5,7 +5,7 @@
 #include <HalFrontlight.h>
 #include <I18n.h>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "ReaderUtils.h"

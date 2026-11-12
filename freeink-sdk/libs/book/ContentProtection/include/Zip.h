@@ -3,7 +3,7 @@
 // FreeInk — minimal ZIP access for encrypted entries.
 //
 // The content module is parser-agnostic: it does its own central-directory
-// scan so it works alongside any EPUB parser (CrossPoint's ZipFile,
+// scan so it works alongside any EPUB parser (Eegoread's ZipFile,
 // FreeInkBook's ZipCatalog) without sharing their state. Only what the read
 // path needs: entry lookup, local-header data offsets, raw entry reads.
 //

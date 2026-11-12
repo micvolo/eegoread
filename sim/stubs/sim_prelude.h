@@ -1,7 +1,7 @@
 #pragma once
 // Force-included into every simulator translation unit.
-#ifndef CROSSPOINT_SIM
-#define CROSSPOINT_SIM 1
+#ifndef EEGOREAD_SIM
+#define EEGOREAD_SIM 1
 #endif
 #ifdef __cplusplus
 #include <cassert>

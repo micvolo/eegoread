@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "HomeButtonSettings.h"
 #include "KOReaderCredentialStore.h"
 #include "ReaderFontSizes.h"
@@ -31,7 +31,7 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
   // Runtime string labels for SD card fonts
   std::vector<std::string> enumStringValues;
 
-  // Reserve: first CrossPointSettings::BUILTIN_FONT_COUNT entries use StrId, rest use strings
+  // Reserve: first EegoreadSettings::BUILTIN_FONT_COUNT entries use StrId, rest use strings
   if (registry) {
     const auto& families = registry->getFamilies();
     enumStringValues.reserve(families.size());
@@ -75,20 +75,20 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
     if (SETTINGS.sdFontFamilyName[0] != '\0') {
       for (int i = 0; i < static_cast<int>(sdFamilyNames.size()); i++) {
         if (sdFamilyNames[i] == SETTINGS.sdFontFamilyName) {
-          return static_cast<uint8_t>(CrossPointSettings::BUILTIN_FONT_COUNT + i);
+          return static_cast<uint8_t>(EegoreadSettings::BUILTIN_FONT_COUNT + i);
         }
       }
       // SD font name not found in registry — fall through to built-in
     }
-    return SETTINGS.fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? SETTINGS.fontFamily : 0;
+    return SETTINGS.fontFamily < EegoreadSettings::BUILTIN_FONT_COUNT ? SETTINGS.fontFamily : 0;
   };
 
   s.valueSetter = [sdFamilyNames](uint8_t v) {
-    if (v < CrossPointSettings::BUILTIN_FONT_COUNT) {
+    if (v < EegoreadSettings::BUILTIN_FONT_COUNT) {
       SETTINGS.fontFamily = v;
       SETTINGS.sdFontFamilyName[0] = '\0';
     } else {
-      int sdIdx = v - CrossPointSettings::BUILTIN_FONT_COUNT;
+      int sdIdx = v - EegoreadSettings::BUILTIN_FONT_COUNT;
       if (sdIdx < static_cast<int>(sdFamilyNames.size())) {
         strncpy(SETTINGS.sdFontFamilyName, sdFamilyNames[sdIdx].c_str(), sizeof(SETTINGS.sdFontFamilyName) - 1);
         SETTINGS.sdFontFamilyName[sizeof(SETTINGS.sdFontFamilyName) - 1] = '\0';
@@ -102,7 +102,7 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
 // Build the font size setting dynamically: the options are the point sizes the
 // active family actually ships, so an SD family built at 10/12/14 offers three
 // sizes and a family built at 8..18 offers six. The selected point size persists
-// in SETTINGS.fontPointSize (saved/loaded manually in CrossPointSettings::
+// in SETTINGS.fontPointSize (saved/loaded manually in EegoreadSettings::
 // toJson/fromJson — the generic loop skips dynamic entries), while the ENUM
 // contract shared with the web UI stays index-based.
 inline SettingInfo buildFontSizeSetting(const SdCardFontRegistry* registry) {
@@ -144,7 +144,7 @@ inline SettingInfo buildFontSizeSetting(const SdCardFontRegistry* registry) {
 // Build the dictionary selection setting dynamically from the folders discovered
 // under /dictionaries. "None" plus one option per dictionary; the selected folder
 // name persists in SETTINGS.dictionaryName (saved/loaded manually in
-// CrossPointSettings::toJson/fromJson — the generic loop skips dynamic entries).
+// EegoreadSettings::toJson/fromJson — the generic loop skips dynamic entries).
 inline SettingInfo buildDictionarySetting(const std::vector<DictionaryEntry>& dictionaries) {
   std::vector<std::string> folderNames;
   folderNames.reserve(dictionaries.size());
@@ -186,7 +186,7 @@ inline SettingInfo buildDictionarySetting(const std::vector<DictionaryEntry>& di
 inline std::vector<StrId> buildLongPressMenuValues() {
   std::vector<StrId> values = {StrId::STR_KOSYNC, StrId::STR_DISABLED, StrId::STR_BOOKMARK_OPTION,
                                StrId::STR_DICTIONARY};
-  values.reserve(CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT);
+  values.reserve(EegoreadSettings::LONG_PRESS_MENU_FUNCTION_COUNT);
   if (BoardConfig::hasHomeKey()) values.push_back(StrId::STR_READER_MENU);
   values.push_back(StrId::STR_SAVE_CLIPPING);
   values.push_back(StrId::STR_FOOTNOTES);
@@ -195,16 +195,16 @@ inline std::vector<StrId> buildLongPressMenuValues() {
 
 inline uint8_t longPressMenuDisplayValue() {
   const uint8_t raw = SETTINGS.longPressMenuFunction;
-  if (raw <= CrossPointSettings::LP_MENU_DICTIONARY) return raw;
-  if (raw == CrossPointSettings::LP_MENU_READER_MENU) {
-    return BoardConfig::hasHomeKey() ? CrossPointSettings::LP_MENU_READER_MENU : CrossPointSettings::LP_MENU_DISABLED;
+  if (raw <= EegoreadSettings::LP_MENU_DICTIONARY) return raw;
+  if (raw == EegoreadSettings::LP_MENU_READER_MENU) {
+    return BoardConfig::hasHomeKey() ? EegoreadSettings::LP_MENU_READER_MENU : EegoreadSettings::LP_MENU_DISABLED;
   }
-  if (raw < CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT) return BoardConfig::hasHomeKey() ? raw : raw - 1;
-  return CrossPointSettings::LP_MENU_DISABLED;
+  if (raw < EegoreadSettings::LONG_PRESS_MENU_FUNCTION_COUNT) return BoardConfig::hasHomeKey() ? raw : raw - 1;
+  return EegoreadSettings::LP_MENU_DISABLED;
 }
 
 inline void setLongPressMenuFromDisplayValue(const uint8_t displayValue) {
-  if (displayValue <= CrossPointSettings::LP_MENU_DICTIONARY) {
+  if (displayValue <= EegoreadSettings::LP_MENU_DICTIONARY) {
     SETTINGS.longPressMenuFunction = displayValue;
   } else {
     SETTINGS.longPressMenuFunction = BoardConfig::hasHomeKey() ? displayValue : displayValue + 1;
@@ -223,22 +223,22 @@ struct ShortPowerButtonOption {
 
 // Menu order differs from the persisted enum order, so map by value.
 inline std::vector<ShortPowerButtonOption> shortPowerButtonOptions() {
-  std::vector<ShortPowerButtonOption> options = {{StrId::STR_IGNORE, CrossPointSettings::IGNORE},
-                                                 {StrId::STR_SLEEP, CrossPointSettings::SLEEP},
-                                                 {StrId::STR_PAGE_TURN, CrossPointSettings::PAGE_TURN},
-                                                 {StrId::STR_FORCE_REFRESH, CrossPointSettings::FORCE_REFRESH},
-                                                 {StrId::STR_FOOTNOTES, CrossPointSettings::FOOTNOTES}};
-  options.reserve(CrossPointSettings::SHORT_PWRBTN_COUNT);
+  std::vector<ShortPowerButtonOption> options = {{StrId::STR_IGNORE, EegoreadSettings::IGNORE},
+                                                 {StrId::STR_SLEEP, EegoreadSettings::SLEEP},
+                                                 {StrId::STR_PAGE_TURN, EegoreadSettings::PAGE_TURN},
+                                                 {StrId::STR_FORCE_REFRESH, EegoreadSettings::FORCE_REFRESH},
+                                                 {StrId::STR_FOOTNOTES, EegoreadSettings::FOOTNOTES}};
+  options.reserve(EegoreadSettings::SHORT_PWRBTN_COUNT);
   if (BoardConfig::hasTouch()) {
-    options.push_back({StrId::STR_CONFIRM, CrossPointSettings::PWR_CONFIRM});
+    options.push_back({StrId::STR_CONFIRM, EegoreadSettings::PWR_CONFIRM});
   } else {
-    options.push_back({StrId::STR_SAVE_CLIPPING, CrossPointSettings::CREATE_CLIPPING});
+    options.push_back({StrId::STR_SAVE_CLIPPING, EegoreadSettings::CREATE_CLIPPING});
   }
   // Touch boards without a home key have no button for these shortcuts.
   if (BoardConfig::hasTouch() && !BoardConfig::hasHomeKey()) {
-    options.push_back({StrId::STR_BOOKMARK_OPTION, CrossPointSettings::PWR_BOOKMARK});
-    options.push_back({StrId::STR_KOSYNC, CrossPointSettings::PWR_SYNC});
-    options.push_back({StrId::STR_READER_MENU, CrossPointSettings::PWR_READER_MENU});
+    options.push_back({StrId::STR_BOOKMARK_OPTION, EegoreadSettings::PWR_BOOKMARK});
+    options.push_back({StrId::STR_KOSYNC, EegoreadSettings::PWR_SYNC});
+    options.push_back({StrId::STR_READER_MENU, EegoreadSettings::PWR_READER_MENU});
   }
   return options;
 }
@@ -254,12 +254,12 @@ inline uint8_t shortPowerButtonDisplayValue() {
   for (size_t i = 0; i < options.size(); i++) {
     if (options[i].value == SETTINGS.shortPwrBtn) return static_cast<uint8_t>(i);
   }
-  return CrossPointSettings::IGNORE;
+  return EegoreadSettings::IGNORE;
 }
 
 inline void setShortPowerButtonFromDisplayValue(const uint8_t displayValue) {
   const auto options = shortPowerButtonOptions();
-  SETTINGS.shortPwrBtn = displayValue < options.size() ? options[displayValue].value : CrossPointSettings::IGNORE;
+  SETTINGS.shortPwrBtn = displayValue < options.size() ? options[displayValue].value : EegoreadSettings::IGNORE;
 }
 
 inline SettingInfo buildShortPowerButtonSetting() {
@@ -307,9 +307,9 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
                          [](const SettingInfo& s) {
                            return (s.nameId == StrId::STR_RESTORE_LIGHT_ON_WAKE && slideSwitchOwnsLight()) ||
                                   (s.nameId == StrId::STR_NIGHT_MODE &&
-                                   slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)) ||
+                                   slideSwitchOwns(EegoreadSettings::SLIDE_SWITCH_NIGHT_MODE)) ||
                                   (s.nameId == StrId::STR_TOUCH_READER_CONTROLS &&
-                                   slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS));
+                                   slideSwitchOwns(EegoreadSettings::SLIDE_SWITCH_TOUCH_CONTROLS));
                          }),
           v.end());
   // Tilt page turn needs an IMU with a gyroscope. UI-only, like the frontlight

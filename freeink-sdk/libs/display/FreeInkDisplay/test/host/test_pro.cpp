@@ -96,7 +96,7 @@ static void testSsd() {
     assert(lastRegister(bus,0x22)==0xfc);
   }
   // The first-paint-after-boot/wake promotion must survive turnOff. A caller that powers
-  // the panel down on every refresh (CrossPoint's sunlight fading fix) otherwise never
+  // the panel down on every refresh (Eegoread's sunlight fading fix) otherwise never
   // consumes the one-shot, and its differential FAST cannot clear the sleep screen.
   {
     EpdBus bus;

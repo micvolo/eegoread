@@ -14,7 +14,7 @@ target_include_directories(BookMetadataCacheTest PRIVATE
 )
 
 target_link_libraries(BookMetadataCacheTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

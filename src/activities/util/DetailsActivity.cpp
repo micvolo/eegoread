@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "MappedInputManager.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
 #include "components/CatalogScreens.h"

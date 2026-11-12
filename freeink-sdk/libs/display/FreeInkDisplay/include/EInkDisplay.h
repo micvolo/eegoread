@@ -6,7 +6,7 @@
 // driver architecture. This alias preserves the original `#include <EInkDisplay.h>`
 // include path and the `EInkDisplay` type name (plus every nested enum, constant,
 // and method, which a type alias surfaces automatically) so existing firmware —
-// e.g. CrossPoint's HalDisplay referencing EInkDisplay::DISPLAY_WIDTH,
+// e.g. Eegoread's HalDisplay referencing EInkDisplay::DISPLAY_WIDTH,
 // EInkDisplay::RefreshMode, EInkDisplay::GRAY_PLANE_LSB — builds unchanged.
 
 #include "FreeInkDisplay.h"

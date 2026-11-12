@@ -53,7 +53,7 @@ const char* matchMethodName(const DocumentMatchMethod method) {
 }  // namespace
 
 KOReaderSyncActivity::KOReaderSyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                           const std::string& epubPath, CrossPointPosition localPosition,
+                                           const std::string& epubPath, EegoreadPosition localPosition,
                                            SavedProgressPosition localKoPos, std::string localChapterName,
                                            const bool pluginEventsOnly)
     : Activity("KOReaderSync", renderer, mappedInput),
@@ -153,7 +153,7 @@ void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
   }
   requestUpdate(true);
 
-  // KOSync requests from CrossPoint do not include a client timestamp.
+  // KOSync requests from Eegoread do not include a client timestamp.
   performSync();
 }
 
@@ -284,12 +284,12 @@ void KOReaderSyncActivity::performSync() {
 
     const auto mapRemoteProgress = [&](const KOReaderProgress& progress) {
       // The standard KOReader progress XPath is the authoritative content anchor.
-      // The CrossPoint server's existing rich page hints remain a legacy fallback.
+      // The Eegoread server's existing rich page hints remain a legacy fallback.
       const SavedProgressPosition koPos = {progress.progress, progress.percentage};
-      CrossPointPosition mapped =
-          ProgressMapper::toCrossPoint(epub, koPos, renderer, localPosition.spineIndex, localPosition.totalPages);
+      EegoreadPosition mapped =
+          ProgressMapper::toEegoread(epub, koPos, renderer, localPosition.spineIndex, localPosition.totalPages);
       if (!mapped.hasVisibleTextOffset && progress.position.has_value()) {
-        // toCrossPoint above already tried koPos.xpath; if the rich position carries the same XPath,
+        // toEegoread above already tried koPos.xpath; if the rich position carries the same XPath,
         // tell fromRichPosition to skip re-resolving it and use its page hints directly.
         const bool sameXPath = progress.position->xpath == progress.progress;
         if (const auto richMapped = ProgressMapper::fromRichPosition(epub, *progress.position, renderer, sameXPath)) {
@@ -301,7 +301,7 @@ void KOReaderSyncActivity::performSync() {
 
     remotePosition = mapRemoteProgress(remoteProgress);
     if (hasAlternateProgress) {
-      const CrossPointPosition alternatePosition = mapRemoteProgress(alternateProgress);
+      const EegoreadPosition alternatePosition = mapRemoteProgress(alternateProgress);
       if (selectRemoteRecord(remotePosition, remoteProgress.percentage, alternatePosition,
                              alternateProgress.percentage) == RemoteRecordChoice::Alternate) {
         remoteProgress = std::move(alternateProgress);
@@ -359,7 +359,7 @@ void KOReaderSyncActivity::performUpload() {
   progress.progress = localProgress.xpath;
   progress.percentage = localProgress.percentage;
 
-  // Rich position for server profiles that explicitly support the CrossPoint extension.
+  // Rich position for server profiles that explicitly support the Eegoread extension.
   // The HTTP client enforces the same boundary before serializing the extension.
   if (KOREADER_STORE.supportsRichProgress()) {
     KOReaderRichPosition pos;

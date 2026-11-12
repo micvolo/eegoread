@@ -552,7 +552,7 @@ void FrontlightManager::updateLsKeepAlive(const bool lit) {
 
 void FrontlightManager::park() {
   // Frontlight leakage through deep sleep (Xteink X4 Pro — Mark31415,
-  // crosspoint-reader#3215). The channels are configured LEDC_SLEEP_MODE_KEEP_ALIVE
+  // eegoread-reader#3215). The channels are configured LEDC_SLEEP_MODE_KEEP_ALIVE
   // so the PWM keeps driving GPIO8/9 (cool/warm) through light sleep; at deep
   // sleep the panel rail is held up (PR #3215 holds power.latch0 / GPIO1 HIGH for
   // fast-wake), so the frontlight driver IC stays powered and the KEEP_ALIVE pad

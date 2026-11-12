@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "MappedInputManager.h"
 #include "ReaderFontSizes.h"
 #include "ReaderLineSpacing.h"
@@ -38,11 +38,11 @@ int findCurrentFontIndex(const SdCardFontRegistry* registry, const char* sdFontF
       return candidate.name == sdFontFamilyName;
     });
     if (family != families.end()) {
-      return CrossPointSettings::BUILTIN_FONT_COUNT + static_cast<int>(family - families.begin());
+      return EegoreadSettings::BUILTIN_FONT_COUNT + static_cast<int>(family - families.begin());
     }
   }
 
-  return fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? fontFamily : 0;
+  return fontFamily < EegoreadSettings::BUILTIN_FONT_COUNT ? fontFamily : 0;
 }
 
 constexpr StrId WORD_SPACING_IDS[] = {StrId::STR_SPACING_50_PERCENT,  StrId::STR_SPACING_75_PERCENT,
@@ -54,12 +54,12 @@ constexpr StrId CHARACTER_SPACING_IDS[] = {StrId::STR_SPACING_MINUS_2, StrId::ST
                                            StrId::STR_SPACING_PLUS_2};
 constexpr StrId ALIGNMENT_IDS[] = {StrId::STR_JUSTIFY, StrId::STR_ALIGN_LEFT, StrId::STR_CENTER, StrId::STR_ALIGN_RIGHT,
                                    StrId::STR_BOOK_S_STYLE};
-constexpr int MARGIN_MIN = CrossPointSettings::SCREEN_MARGIN_MIN;
-constexpr int MARGIN_MAX = CrossPointSettings::SCREEN_MARGIN_MAX;
-constexpr int MARGIN_STEP = CrossPointSettings::SCREEN_MARGIN_STEP;
-constexpr int WORD_SPACING_MIN = CrossPointSettings::WORD_SPACING_MIN;
-constexpr int WORD_SPACING_MAX = CrossPointSettings::WORD_SPACING_MAX;
-constexpr int WORD_SPACING_STEP = CrossPointSettings::WORD_SPACING_STEP;
+constexpr int MARGIN_MIN = EegoreadSettings::SCREEN_MARGIN_MIN;
+constexpr int MARGIN_MAX = EegoreadSettings::SCREEN_MARGIN_MAX;
+constexpr int MARGIN_STEP = EegoreadSettings::SCREEN_MARGIN_STEP;
+constexpr int WORD_SPACING_MIN = EegoreadSettings::WORD_SPACING_MIN;
+constexpr int WORD_SPACING_MAX = EegoreadSettings::WORD_SPACING_MAX;
+constexpr int WORD_SPACING_STEP = EegoreadSettings::WORD_SPACING_STEP;
 static_assert(std::size(WORD_SPACING_IDS) == (WORD_SPACING_MAX - WORD_SPACING_MIN) / WORD_SPACING_STEP + 1);
 }  // namespace
 
@@ -80,12 +80,12 @@ void TextSettingsActivity::onEnter() {
   previewHeight = usableHeight * metrics_.previewHeightPercent / 100;
 
   fonts_.clear();
-  fonts_.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + (registry_ ? registry_->getFamilyCount() : 0));
-  fonts_.push_back({I18N.get(StrId::STR_NOTO_SANS), true, static_cast<uint8_t>(CrossPointSettings::NOTOSANS)});
+  fonts_.reserve(EegoreadSettings::BUILTIN_FONT_COUNT + (registry_ ? registry_->getFamilyCount() : 0));
+  fonts_.push_back({I18N.get(StrId::STR_NOTO_SANS), true, static_cast<uint8_t>(EegoreadSettings::NOTOSANS)});
   if (registry_) {
     const auto& families = registry_->getFamilies();
     for (int i = 0; i < static_cast<int>(families.size()); i++) {
-      fonts_.push_back({families[i].name, false, static_cast<uint8_t>(CrossPointSettings::BUILTIN_FONT_COUNT + i)});
+      fonts_.push_back({families[i].name, false, static_cast<uint8_t>(EegoreadSettings::BUILTIN_FONT_COUNT + i)});
     }
   }
 
@@ -151,7 +151,7 @@ void TextSettingsActivity::rebuildSizeList() {
   currentSizeIndex_ = 0;
   for (const uint8_t pt : points) {
     // "pt" is deliberately not translated: it is the typographic unit symbol,
-    // written the same way in every language CrossPoint ships.
+    // written the same way in every language Eegoread ships.
     char label[12];
     snprintf(label, sizeof(label), "%u pt", pt);
     if (pt == selectedPt) currentSizeIndex_ = static_cast<int>(sizes_.size());
@@ -319,7 +319,7 @@ void TextSettingsActivity::applyFamily(int listIndex) {
     sdFontSystem.ensureLoaded(renderer);  // unloads the previously resident SD font
     currentFamilyIndex_ = listIndex;
   } else if (registry_) {
-    const int sdIdx = font.settingIndex - CrossPointSettings::BUILTIN_FONT_COUNT;
+    const int sdIdx = font.settingIndex - EegoreadSettings::BUILTIN_FONT_COUNT;
     const auto& families = registry_->getFamilies();
     if (sdIdx < static_cast<int>(families.size())) {
       strncpy(SETTINGS.sdFontFamilyName, families[sdIdx].name.c_str(), sizeof(SETTINGS.sdFontFamilyName) - 1);
@@ -458,7 +458,7 @@ std::string TextSettingsActivity::layoutValueText(int row) const {
   switch (static_cast<LayoutRow>(row)) {
     case LayoutRow::LineSpacing: {
       const uint8_t v = SETTINGS.lineSpacing;
-      return I18N.get(LINE_SPACING_IDS[v < std::size(LINE_SPACING_IDS) ? v : CrossPointSettings::LINE_SPACING_120]);
+      return I18N.get(LINE_SPACING_IDS[v < std::size(LINE_SPACING_IDS) ? v : EegoreadSettings::LINE_SPACING_120]);
     }
     case LayoutRow::ParaIndentation: {
       const int spaces = std::clamp<int>(SETTINGS.paragraphIndentSpaces, 0, 5);

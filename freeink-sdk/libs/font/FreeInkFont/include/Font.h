@@ -3,7 +3,7 @@
 // FreeInk SDK — standalone font metrics + rasterization interface (FreeInkFont).
 //
 // A font engine decoupled from any layout/book code: any consumer (a book
-// renderer, a UI toolkit, or third-party firmware such as CrossPoint) can
+// renderer, a UI toolkit, or third-party firmware such as Eegoread) can
 // measure and rasterize real fonts without pulling in an EPUB engine.
 // FreeInkBook re-exports these types under its historical freeink::book names
 // (BookFont == Font, RenderFont == RasterFont) — see FreeInkBook/BookFont.h.

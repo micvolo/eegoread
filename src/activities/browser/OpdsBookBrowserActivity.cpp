@@ -20,7 +20,7 @@
 #include <iterator>
 
 #include "BookKey.h"
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "LcpPassphraseStore.h"
 #include "MappedInputManager.h"
 #include "OpdsTokenStore.h"

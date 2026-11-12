@@ -1,7 +1,7 @@
 #include "SudokuActivity.h"
 
 #include <Arduino.h>
-#include <CrossPointSettings.h>
+#include <EegoreadSettings.h>
 #include <HalDisplay.h>
 #include <HalGPIO.h>
 #include <HalStorage.h>

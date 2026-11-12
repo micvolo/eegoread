@@ -11,7 +11,7 @@
 #include <cstdio>
 #include <iterator>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -71,7 +71,7 @@ void FrontlightPanelActivity::onEnter() {
 
   // Seed the touch tile's restore mode from the live setting, so toggling off
   // and back on within this session returns to the mode the user had.
-  if (SETTINGS.touchReaderControls != CrossPointSettings::TOUCH_READER_OFF) {
+  if (SETTINGS.touchReaderControls != EegoreadSettings::TOUCH_READER_OFF) {
     touchModeRestore = SETTINGS.touchReaderControls;
   }
 
@@ -173,9 +173,9 @@ void FrontlightPanelActivity::runTile(const int idx) {
       // panel's own gestures (including the swipe that reopens it) keep
       // working while it is off. Off remembers the mode (Tap/Swipe/Inverted
       // Tap) so toggling back does not stomp the user's choice.
-      if (SETTINGS.touchReaderControls != CrossPointSettings::TOUCH_READER_OFF) {
+      if (SETTINGS.touchReaderControls != EegoreadSettings::TOUCH_READER_OFF) {
         touchModeRestore = SETTINGS.touchReaderControls;
-        SETTINGS.touchReaderControls = CrossPointSettings::TOUCH_READER_OFF;
+        SETTINGS.touchReaderControls = EegoreadSettings::TOUCH_READER_OFF;
       } else {
         SETTINGS.touchReaderControls = touchModeRestore;
       }
@@ -321,7 +321,7 @@ void FrontlightPanelActivity::addSliderRow(UiScreen& screen, const char* label, 
   snprintf(pct, sizeof(pct), "%u%%", static_cast<unsigned>(value));
 
   // rowProps is a member (fui::SliderRowProps embeds a 324-byte StyleSet, well
-  // past the 256-byte budget a local gets — AGENTS.md). Every field that
+  // past the small task-stack budget). Every field that
   // varies between the two rows is reassigned here; the rest keep their
   // constructed defaults, which already match the panel's card language.
   rowProps.label = label;
@@ -393,7 +393,7 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
         fui::bitmapFromIcon(icon_reader_text_24), fui::bitmapFromIcon(icon_pointer_32),
         fui::bitmapFromIcon(SETTINGS.ble.enabled ? icon_bluetooth_32 : icon_bluetooth_off_32)};
     const bool enabled[kTileCount] = {SETTINGS.screenInverted != 0, false, false,
-                                      SETTINGS.touchReaderControls != CrossPointSettings::TOUCH_READER_OFF,
+                                      SETTINGS.touchReaderControls != EegoreadSettings::TOUCH_READER_OFF,
                                       SETTINGS.ble.enabled != 0};
     static constexpr fui::Rotation rotations[] = {fui::Rotation::None, fui::Rotation::CW90, fui::Rotation::R180,
                                                   fui::Rotation::CCW90};
@@ -416,7 +416,7 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
                                static_cast<int16_t>(control.y + (control.height - kQuickIconSize) / 2), kQuickIconSize,
                                kQuickIconSize};
       const fui::Paint foreground = fui::Paint::solid(enabled[id] ? fui::Color::White : fui::Color::Black);
-      const int orientation = SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT;
+      const int orientation = SETTINGS.orientation % EegoreadSettings::ORIENTATION_COUNT;
       screen.target().bitmap(iconRect, icons[id], fui::BitmapMode::Center, foreground,
                              id == 2 ? rotations[orientation] : fui::Rotation::None);
       if (id == 2) {
@@ -426,8 +426,8 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
                              ink);
       }
       // A tile whose function the slide switch owns shows its state but takes no tap.
-      const bool switchOwned = (id == 0 && slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)) ||
-                               (id == 3 && slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS));
+      const bool switchOwned = (id == 0 && slideSwitchOwns(EegoreadSettings::SLIDE_SWITCH_NIGHT_MODE)) ||
+                               (id == 3 && slideSwitchOwns(EegoreadSettings::SLIDE_SWITCH_TOUCH_CONTROLS));
       if (!switchOwned) screen.frame().hit(slot, ACTION_TILE, static_cast<int16_t>(id), fui::InputTouch);
     }
   }

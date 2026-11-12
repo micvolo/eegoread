@@ -35,8 +35,8 @@
 #include <cstdarg>
 #include <cstring>
 
-#include "CrossPointSettings.h"
-#include "CrossPointState.h"
+#include "EegoreadSettings.h"
+#include "EegoreadState.h"
 #include "KOReaderCredentialStore.h"
 #include "LcpPassphraseStore.h"
 #include "MappedInputManager.h"
@@ -57,7 +57,7 @@
 #include "util/SlideSwitch.h"
 #include "util/Timezones.h"
 
-#if CROSSPOINT_VECTOR_FONTS
+#if EEGOREAD_VECTOR_FONTS
 // Rendering (incl. FreeType TTF rasterization) runs on the Arduino loop task.
 // The default 8 KB stack overflows inside FreeType's FT_Open_Face / variable-font
 // parsing. This runtime override applies even with the prebuilt (dio_opi) core,
@@ -236,13 +236,13 @@ void handleSlideSwitch() {
   appliedAction = SETTINGS.slideSwitchAction;
   appliedOn = on;
   switch (SETTINGS.slideSwitchAction) {
-    case CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE:
+    case EegoreadSettings::SLIDE_SWITCH_NIGHT_MODE:
       if ((SETTINGS.screenInverted != 0) == on) return;
       SETTINGS.screenInverted = on ? 1 : 0;
       break;
-    case CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS:
-      if ((SETTINGS.touchReaderControls != CrossPointSettings::TOUCH_READER_OFF) == on) return;
-      SETTINGS.touchReaderControls = on ? CrossPointSettings::TOUCH_READER_ON : CrossPointSettings::TOUCH_READER_OFF;
+    case EegoreadSettings::SLIDE_SWITCH_TOUCH_CONTROLS:
+      if ((SETTINGS.touchReaderControls != EegoreadSettings::TOUCH_READER_OFF) == on) return;
+      SETTINGS.touchReaderControls = on ? EegoreadSettings::TOUCH_READER_ON : EegoreadSettings::TOUCH_READER_OFF;
       break;
     default:
       // Also compare the saved state: setup() lit the light from the switch
@@ -485,9 +485,9 @@ void enterDeepSleep(bool fromTimeout = false) {
   deliverSleepPluginEvents(bluetoothStopped);
 
   const bool isQuickResumeSleep =
-      SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME ||
+      SETTINGS.sleepScreen == EegoreadSettings::SLEEP_SCREEN_MODE::QUICK_RESUME ||
       (fromTimeout &&
-       SETTINGS.quickResumeSleepScreen == CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT);
+       SETTINGS.quickResumeSleepScreen == EegoreadSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT);
   // Every sleep mode leaves a complete retained frame on the e-ink panel. Keep
   // it visible until the first useful reader or home paint replaces it.
   APP_STATE.showBootScreen = false;
@@ -572,7 +572,7 @@ void setup() {
   BoardConfig::holdPowerRails();
 
 #ifdef ENABLE_SERIAL_LOG
-#ifdef CROSSPOINT_WAIT_FOR_USB_SERIAL
+#ifdef EEGOREAD_WAIT_FOR_USB_SERIAL
   // Development builds preserve reliable early CDC logs; release builds let
   // enumeration proceed asynchronously so users do not pay this startup cost.
   delay(250);
@@ -663,28 +663,28 @@ void setup() {
   // in-memory value only when the file carries no readerMenuStyle key, so a
   // user's saved choice (either style) still wins.
   if (gpio.hasTouch()) {
-    SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
+    SETTINGS.readerMenuStyle = EegoreadSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
   SETTINGS.fontPointSize = 16;
-  SETTINGS.paragraphAlignment = CrossPointSettings::JUSTIFIED;
-  SETTINGS.lineSpacing = CrossPointSettings::LINE_SPACING_120;
+  SETTINGS.paragraphAlignment = EegoreadSettings::JUSTIFIED;
+  SETTINGS.lineSpacing = EegoreadSettings::LINE_SPACING_120;
   // Panel-native landscape turns the text clockwise relative to Portrait.
-  SETTINGS.orientation = CrossPointSettings::LANDSCAPE_CCW;
+  SETTINGS.orientation = EegoreadSettings::LANDSCAPE_CCW;
   SETTINGS.extraParagraphSpacing = 1;
   SETTINGS.paragraphIndentSpaces = 0;
-  SETTINGS.showReaderMenu = CrossPointSettings::READER_MENU_TAP;
-  SETTINGS.screenMargin = CrossPointSettings::SCREEN_MARGIN_MIN;
-  SETTINGS.refreshFrequency = CrossPointSettings::REFRESH_15;
+  SETTINGS.showReaderMenu = EegoreadSettings::READER_MENU_TAP;
+  SETTINGS.screenMargin = EegoreadSettings::SCREEN_MARGIN_MIN;
+  SETTINGS.refreshFrequency = EegoreadSettings::REFRESH_15;
   SETTINGS.textAntiAliasing = 1;
-  SETTINGS.pageTurnGesture = CrossPointSettings::TAP_AND_SWIPE;
-  SETTINGS.previousPageGesture = CrossPointSettings::TAP_AND_SWIPE;
-  SETTINGS.shortPwrBtn = CrossPointSettings::PWR_CONFIRM;
+  SETTINGS.pageTurnGesture = EegoreadSettings::TAP_AND_SWIPE;
+  SETTINGS.previousPageGesture = EegoreadSettings::TAP_AND_SWIPE;
+  SETTINGS.shortPwrBtn = EegoreadSettings::PWR_CONFIRM;
   // Up is always previous and Down always next, in every orientation.
   SETTINGS.frontButtonFollowOrientation = 0;
   SETTINGS.ble.enabled = false;
   SETTINGS.pluginsEnabled = 0;
-  SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_LIST;
+  SETTINGS.readerMenuStyle = EegoreadSettings::READER_MENU_LIST;
   // Screen key: tap goes back, hold goes home.
   SETTINGS.homeButtonTapAction = static_cast<uint8_t>(HomeButtonAction::Back);
   SETTINGS.homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
@@ -735,7 +735,7 @@ void setup() {
       // With Short Power Button Press = Sleep, a single click wakes on any
       // device; otherwise the button must still be held (ghost-wake debounce).
       // Picco: plugging in USB pulses the wake line; power on, as stock does.
-      if (!wakeHoldVerified && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP &&
+      if (!wakeHoldVerified && SETTINGS.shortPwrBtn != EegoreadSettings::SHORT_PWRBTN::SLEEP &&
           !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
         LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
         Storage.prepareForDeepSleep();
@@ -768,7 +768,7 @@ void setup() {
       break;
   }
 
-  LOG_DBG("MAIN", "Starting CrossPoint version " CROSSPOINT_VERSION);
+  LOG_DBG("MAIN", "Starting Eegoread version " EEGOREAD_VERSION);
 
   // Apply a switch moved during sleep before the first paint, so the wake
   // screen does not draw in the old night mode and then repaint.
@@ -880,7 +880,7 @@ void loop() {
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
 
-  gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
+  gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.update();
 
   // Bluetooth page turner, before the USB drive's early return: a card handed to USB stops the radio
@@ -1009,7 +1009,7 @@ void loop() {
   // A single X4 Pro power click becomes Confirm only after the frontlight
   // double-click window expires without a second click.
   mappedInputManager.setPowerConfirmClickFrame(false);
-  if (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PWR_CONFIRM && x4ProDoubleClickPwrLight) {
+  if (SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::PWR_CONFIRM && x4ProDoubleClickPwrLight) {
     if (lastX4ProPowerClickAt != 0 && millis() - lastX4ProPowerClickAt > X4PRO_POWER_DOUBLE_CLICK_MS) {
       lastX4ProPowerClickAt = 0;
       mappedInputManager.setPowerConfirmClickFrame(true);
@@ -1028,7 +1028,7 @@ void loop() {
   // Same deferral for SLEEP: getPowerButtonDuration() drops to 10ms so a quick
   // tap sleeps the device, which otherwise fires on button-down and never lets
   // a second click land. Sleep only once the double-click window has passed.
-  if (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP && x4ProDoubleClickPwrLight &&
+  if (SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::SLEEP && x4ProDoubleClickPwrLight &&
       lastX4ProPowerClickAt != 0 && millis() - lastX4ProPowerClickAt > X4PRO_POWER_DOUBLE_CLICK_MS) {
     lastX4ProPowerClickAt = 0;
     enterDeepSleep();
@@ -1054,7 +1054,7 @@ void loop() {
   // double-click candidate — let it be released and evaluated above instead
   // of sleeping on button-down.
   const bool x4ProAwaitingClickWindow = x4ProDoubleClickPwrLight &&
-                                        SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP &&
+                                        SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::SLEEP &&
                                         gpio.getPowerButtonHeldTime() <= X4PRO_POWER_CLICK_MAX_HOLD_MS;
 
   if (!x4ProAwaitingClickWindow && powerReleasedSinceWake && millis() >= allowSleepAt &&
@@ -1073,8 +1073,8 @@ void loop() {
   // Paper Mono reports the PMIC power button as a one-tick click, so the held
   // path above cannot fire. With the default Ignore action, retain the normal
   // power-button meaning and shut down; explicit alternate bindings still win.
-  if ((SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP ||
-       SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::IGNORE) &&
+  if ((SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::SLEEP ||
+       SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::IGNORE) &&
       millis() >= allowSleepAt && mappedInputManager.wasReleased(MappedInputManager::Button::Power)) {
     enterDeepSleep();
     return;
@@ -1086,7 +1086,7 @@ void loop() {
     toggleFrontlight();
   }
   if (mappedInputManager.homeButtonAction() == HomeButtonAction::Refresh ||
-      (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::FORCE_REFRESH &&
+      (SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::FORCE_REFRESH &&
        mappedInputManager.wasReleased(MappedInputManager::Button::Power))) {
     LOG_DBG("MAIN", "Manual screen refresh triggered");
     if (!activityManager.handleForcedRefresh()) {

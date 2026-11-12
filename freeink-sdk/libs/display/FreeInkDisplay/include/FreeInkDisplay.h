@@ -150,7 +150,7 @@ class FreeInkDisplay {
   // planes join it in one waveform (Paper Mono) - see PanelDriver.
   bool combinesGrayscaleBase() const;
   // Restore controller RAM and frameBuffer to the given BW baseline after
-  // grayscale. Available in both buffer modes (CrossPoint's dual-buffer HAL
+  // grayscale. Available in both buffer modes (Eegoread's dual-buffer HAL
   // wraps it directly).
   void cleanupGrayscaleBuffers(const uint8_t* bwBuffer);
 #ifndef EINK_DISPLAY_SINGLE_BUFFER_MODE
@@ -206,11 +206,11 @@ class FreeInkDisplay {
   bool supportsAsyncGrayscaleBase() const;
 
   // ------------------------------------------------------------------------
-  // CrossPoint EInkDisplay compatibility surface.
+  // Eegoread EInkDisplay compatibility surface.
   //
-  // These preserve the exact method names CrossPoint's HalDisplay / GfxRenderer
+  // These preserve the exact method names Eegoread's HalDisplay / GfxRenderer
   // call, so that firmware builds unchanged through the EInkDisplay alias. Where
-  // FreeInk's driver architecture already subsumes a CrossPoint optimization
+  // FreeInk's driver architecture already subsumes a Eegoread optimization
   // (X4 RED-RAM baseline, single-buffer fast differential) the shim is a thin
   // state accessor; the real behavior lives in the driver.
   // ------------------------------------------------------------------------
@@ -220,12 +220,12 @@ class FreeInkDisplay {
   // overlap non-SPI work, and completeDisplay() waits it out and performs the
   // post-waveform DTM1 sync + conditioning. On X4 the refresh completes inside
   // triggerDisplay() (short waveform, RED re-seeded inline) and completeDisplay()
-  // is a no-op — matching CrossPoint's behavior. The framebuffer must not be
+  // is a no-op — matching Eegoread's behavior. The framebuffer must not be
   // overwritten between the two calls; see PanelDriver::displayStart.
   void triggerDisplay(RefreshMode mode = FAST_REFRESH, bool turnOffScreen = false);
   void completeDisplay();
 
-  // X4 async variant of the trigger/complete split (CrossPoint
+  // X4 async variant of the trigger/complete split (Eegoread
   // EInkDisplay::triggerDisplayAsync/finishDisplayAsync). triggerDisplayAsync()
   // performs the full update (RAM writes, MASTER_ACTIVATION, buffer swap) but
   // returns while the waveform runs; finishDisplayAsync() sleeps until it
@@ -360,7 +360,7 @@ class FreeInkDisplay {
   // Release only the secondary (previous-frame) buffer to free ~48-52 KB
   // temporarily — e.g. during chapter compilation when no rendering is
   // happening. Available on every dual-buffer build (not just PSRAM ones):
-  // CrossPoint's C3 lends the buffer out of internal DRAM. BW display keeps working.
+  // Eegoread's C3 lends the buffer out of internal DRAM. BW display keeps working.
   // Fast differential refresh continues only if the caller opts in with
   // setSingleBufferFastDiff(true) after seeding RED (syncRedRamFromFrameBuffer) just
   // before the release; the SSD1677 driver then diffs against — and re-seeds — the
@@ -476,9 +476,9 @@ class FreeInkDisplay {
   enum class PanelSel : uint8_t { X4, X3, M5 };
   PanelSel _panelSel = PanelSel::X4;
 
-  // CrossPoint compatibility state (see the compatibility surface above).
+  // Eegoread compatibility state (see the compatibility surface above).
   // _redRamSynced mirrors whether the X4 RED-RAM baseline is current (advisory);
-  // the other two are caller preferences echoed back to CrossPoint's HAL.
+  // the other two are caller preferences echoed back to Eegoread's HAL.
   bool _redRamSynced = false;
   bool _singleBufferFastDiff = false;
   bool _fastGrayscaleLut = false;

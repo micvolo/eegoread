@@ -89,7 +89,7 @@ class Uc8279X4Driver : public PanelDriver {
   void skipInitialResync() override;
 
   // --- 4-level grayscale (anti-aliasing) ---
-  // External-LUT path (ported from the UC8179 sibling). CrossPoint supplies DELTA
+  // External-LUT path (ported from the UC8179 sibling). Eegoread supplies DELTA
   // masks (maskLsb, maskMsb): black/white=(0,0), dark=(1,1), light=(0,1), with a
   // B/W base that is 1 for white and 0 for every non-white pixel. Those are folded
   // into stock's ABSOLUTE selectors so white and black are DISTINCT buckets:

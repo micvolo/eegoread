@@ -283,7 +283,7 @@
 // stays the board's normal USB personality for monitoring and flashing — and
 // switch the shared PHY to OTG at runtime for the duration of a transfer,
 // handing it back before it reboots out of the mode. X4 Pro and LilyGo T5 S3
-// both ship that way in CrossPoint.
+// both ship that way in Eegoread.
 //
 // What this DOES require is the platform's prebuilt Arduino core, whose TinyUSB
 // component is built with CONFIG_TINYUSB_MSC_ENABLED: an env that rebuilds the
@@ -811,7 +811,7 @@ struct PowerConfig {
 
 // Panel rows/columns the device's bezel physically overlaps, in the panel's
 // native portrait frame; firmware keeps content out of them. The default is
-// the value CrossPoint historically hardcoded for every board (tuned on the
+// the value Eegoread historically hardcoded for every board (tuned on the
 // X4 bezel) — override per profile as boards are measured.
 struct ViewableInsets {
   uint8_t top = 9;
@@ -1242,7 +1242,7 @@ constexpr BoardProfile MURPHY_M3 = {
     NO_GAUGE};
 
 // --- Murphy M4 — ESP32-S3R8, SSD1677 (480x800 portrait), FT6336U touch, dual frontlight ---
-// Touch wiring below follows the CrossPoint-derived Murphy Reader v1.2.16
+// Touch wiring below follows the Eegoread-derived Murphy Reader v1.2.16
 // implementation recovered from its ESP-IDF image. GPIO10 is the independent
 // SD power gate and GPIO4 is the display clock; neither is part of touch I2C.
 // Confirmed pins: display MOSI=3 SCK=4 CS=5 DC=6 RST=7 BUSY=8, SD CLK=16 CMD=15
@@ -1425,7 +1425,7 @@ constexpr BoardProfile M5PAPER_V11 = {
                                                            // and 40 MHz gives SdFat READ_TIMEOUT on the CSD/data read.
     // Rotary wheel is M5Paper's only button input (3 positions: 37, push=38, 39,
     // active-low via external pull-ups). The two sides MUST drive page navigation —
-    // CrossPoint's reader pages on BTN_UP/BTN_DOWN (the fixed side buttons), so
+    // Eegoread's reader pages on BTN_UP/BTN_DOWN (the fixed side buttons), so
     // up=37, down=39 (matches the physical wheel orientation; direction is also
     // user-swappable in settings). The push (38) is CONFIRM and doubles as the
     // power/wake button: 38 is an RTC GPIO, so it's the ext1 deep-sleep wake source.
@@ -1540,7 +1540,7 @@ constexpr BoardProfile M5PAPER_S3 = {
     false};  // usbDetectActiveHigh: GPIO5 is driven LOW while a cable is attached
 
 // --- EEGO Reader A4 — ESP32-S3 N16R8, UC8279C (768x552) + GSLX680 touch -------
-// CrossPoint fork device; pins/resolution/calibration from stock-firmware RE,
+// Eegoread fork device; pins/resolution/calibration from stock-firmware RE,
 // none hardware-confirmed. See docs/eego-a4-support.md.
 constexpr BoardProfile EEGO_A4 = {
     Board::EegoA4,

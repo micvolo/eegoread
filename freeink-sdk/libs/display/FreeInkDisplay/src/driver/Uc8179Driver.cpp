@@ -47,7 +47,7 @@ constexpr uint8_t PLL_50_HZ = 0x06;
 // Each LUT is 42 (0x2A) data bytes; only the first ~12 are non-zero. Level
 // select by (old=0x10/LSB, new=0x13/MSB): (0,0)=LUTKK black, (0,1)=LUTKW,
 // (1,0)=LUTWK, (1,1)=LUTWW white. This is the byte-exact stock set;
-// CrossPoint's overlay-mask representation is converted to these absolute
+// Eegoread's overlay-mask representation is converted to these absolute
 // selectors before upload rather than modifying the waveform.
 constexpr uint8_t GRAY_LUT_LEN = 42; // 0x2A data bytes, command sent separately
 struct GrayLut {
@@ -234,7 +234,7 @@ void Uc8179Driver::begin(EpdBus& bus) {
 }
 
 void Uc8179Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* prev, RefreshMode mode, bool turnOff) {
-  // CrossPoint's whole-plane text-AA path calls ordinary displayBuffer(FAST)
+  // Eegoread's whole-plane text-AA path calls ordinary displayBuffer(FAST)
   // for its B/W base. After an AA page, route that base through stock's
   // non-flashing previous->current transition; promoting it to GC fixed the
   // charge but caused a full flash on every page.
@@ -352,7 +352,7 @@ bool Uc8179Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t* p
   _absoluteGrayPlanes = false;
   _grayBaseValid = false;
   // Stock derives its B/W base from absolute gray planes (plane0 & plane1).
-  // CrossPoint instead displays that B/W base first and then reuses its single
+  // Eegoread instead displays that B/W base first and then reuses its single
   // framebuffer for transition masks. Preserve the base before returning from
   // this potentially asynchronous entry point so the masks can be converted to
   // stock's absolute selector encoding later.
@@ -501,7 +501,7 @@ void Uc8179Driver::deepSleep(EpdBus& bus) {
 
 // --- 4-level grayscale (anti-aliasing) --------------------------------------
 // Load the two bitplanes (oriented + padded like the B/W path) into controller
-// RAM; displayGray() then runs the custom-LUT grayscale waveform. CrossPoint's
+// RAM; displayGray() then runs the custom-LUT grayscale waveform. Eegoread's
 // masks are converted below to Factory.bin's absolute plane0/plane1 encoding;
 // the resulting (DTM1,DTM2) pair selects the WW/BW/WB/BB LUT per pixel.
 void Uc8179Driver::runGrayscalePrecondition(EpdBus& bus) {
@@ -611,7 +611,7 @@ void Uc8179Driver::copyGrayscaleLsb(EpdBus& bus, const uint8_t* lsb) {
     // Factory firmware feeds the AA LUT absolute selectors, written here as
     // (plane0/DTM1, plane1/DTM2):
     //   black=(0,0), dark=(1,0), light=(0,1), white=(1,1).
-    // CrossPoint instead supplies (maskLsb, maskMsb):
+    // Eegoread instead supplies (maskLsb, maskMsb):
     //   black/white=(0,0), dark=(1,1), light=(0,1),
     // while its B/W base is 0 for every non-white pixel and 1 for white.
     // Folding the base into its LSB mask produces stock plane0:

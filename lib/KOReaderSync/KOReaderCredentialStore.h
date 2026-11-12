@@ -26,9 +26,9 @@ enum class KOReaderSyncBehavior : uint8_t {
 
 // Protocol family/capability profile selected for the configured sync server.
 enum class KOReaderServerType : uint8_t {
-  CROSSPOINT = 0,  // CrossPoint protocol extensions, including rich position.
+  EEGOREAD = 0,  // Eegoread protocol extensions, including rich position.
   KOSYNC = 1,      // Strict standard KOSync payloads.
-  OTHER = 2,       // Compatible custom servers that accept CrossPoint-style extensions.
+  OTHER = 2,       // Compatible custom servers that accept Eegoread-style extensions.
 };
 
 /**
@@ -45,9 +45,9 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
   std::string serverUrl;                                            // Custom sync server URL (empty = default)
   DocumentMatchMethod matchMethod = DocumentMatchMethod::FILENAME;  // Default to filename for compatibility
   bool sendMetadata = true;                                         // Send document metadata with progress sync
-  bool syncClippings = false;                                       // Opt-in crosspoint-sync extension
+  bool syncClippings = false;                                       // Opt-in eegoread-sync extension
   KOReaderSyncBehavior syncBehavior = KOReaderSyncBehavior::SMART;
-  KOReaderServerType serverType = KOReaderServerType::CROSSPOINT;
+  KOReaderServerType serverType = KOReaderServerType::EEGOREAD;
 
   // Fixed-size to avoid vector growth on the settings edit path; an empty
   // name marks an unused slot.

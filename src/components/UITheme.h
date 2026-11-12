@@ -5,7 +5,7 @@
 #include <functional>
 #include <memory>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "components/themes/BaseTheme.h"
 
 class CoverGridHomeUi;
@@ -45,7 +45,7 @@ class UITheme {
   static bool hasCoverGridHome();
   static void drawCoverGridHome(CoverGridHomeUi& home);
   void reload();
-  void setTheme(CrossPointSettings::UI_THEME type);
+  void setTheme(EegoreadSettings::UI_THEME type);
   static std::string getCoverThumbPath(std::string coverBmpPath, int coverHeight);
   static UIIcon getFileIcon(const std::string& filename);
   static int getStatusBarHeight();

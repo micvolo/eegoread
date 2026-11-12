@@ -9,7 +9,7 @@ class PixelCacheTest : public ::testing::Test {
   std::string path;
   void SetUp() override {
     path = (std::filesystem::temp_directory_path() /
-            (std::string("crosspoint-pixel-cache-") + ::testing::UnitTest::GetInstance()->current_test_info()->name()))
+            (std::string("eegoread-pixel-cache-") + ::testing::UnitTest::GetInstance()->current_test_info()->name()))
                .string();
     HalFileTest::failNextWrite = false;
     HalFileTest::failNextClose = false;

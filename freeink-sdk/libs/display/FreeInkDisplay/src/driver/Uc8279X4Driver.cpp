@@ -305,7 +305,7 @@ void Uc8279X4Driver::begin(EpdBus& bus) {
 }
 
 void Uc8279X4Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* prev, RefreshMode mode, bool turnOff) {
-  // CrossPoint's AA path draws its B/W base with an ordinary Fast paint. Right
+  // Eegoread's AA path draws its B/W base with an ordinary Fast paint. Right
   // after an AA page, route that base through stock's non-flashing prev->current
   // transition instead of a plain DU — this keeps the gray edge charge in check
   // continuously (like the UC8179 sibling), so the periodic Half scrub works
@@ -415,7 +415,7 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
   //     black-target pixels and leaves background ghost parked in WW — that was
   //     the residual ghosting seen after fix9's white-seed Half.
   //   * Full = absolute-from-white seed (the known clean full flash).
-  // Half is CrossPoint's periodic ghost-cleanup (every getRefreshFrequency()
+  // Half is Eegoread's periodic ghost-cleanup (every getRefreshFrequency()
   // pages) AND the manual force-refresh; it MUST scrub, exactly like UC8179.
   const bool scrub = (mode == RefreshMode::Half);
   const bool fast = (mode == RefreshMode::Fast) && !_needFullClear && _oldPlaneValid;

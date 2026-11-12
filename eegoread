@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+cd "$ROOT"
+
+pio() {
+  if [[ -x "$ROOT/.venv/bin/pio" ]]; then
+    "$ROOT/.venv/bin/pio" "$@"
+  elif command -v platformio >/dev/null 2>&1; then
+    platformio "$@"
+  else
+    echo 'PlatformIO is required (existing .venv/bin/pio or platformio on PATH).' >&2
+    return 1
+  fi
+}
+
+command_name="${1:-help}"
+if [[ $# -gt 0 ]]; then shift; fi
+case "$command_name" in
+  build)
+    pio run "$@"
+    cp .pio/build/eego_a4/firmware.bin eegoread.bin
+    echo 'Ready: eegoread.bin (application image)'
+    ;;
+  flash)
+    pio run -t upload "$@"
+    cp .pio/build/eego_a4/firmware.bin eegoread.bin
+    ;;
+  sim)
+    port=8765
+    open_browser=1
+    sim_args=(--port "$port")
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --port) port="${2:?--port needs a number}"; sim_args+=(--port "$port"); shift 2 ;;
+        --sd) sim_args+=(--sd "${2:?--sd needs a directory}"); shift 2 ;;
+        --no-open) open_browser=0; shift ;;
+        *) echo "Unknown simulator option: $1" >&2; exit 2 ;;
+      esac
+    done
+    if [[ ! "$port" =~ ^[0-9]+$ ]] || ((10#$port < 1 || 10#$port > 65535)); then
+      echo 'Simulator port must be between 1 and 65535.' >&2
+      exit 2
+    fi
+    cmake -S sim -B sim/build -G Ninja
+    cmake --build sim/build --target eegoread-sim
+    mkdir -p sim/sdcard
+    if [[ "$open_browser" == 1 ]]; then
+      if command -v open >/dev/null 2>&1; then
+        (sleep 1; open "http://localhost:$port") &
+      elif command -v xdg-open >/dev/null 2>&1; then
+        (sleep 1; xdg-open "http://localhost:$port") &
+      fi
+    fi
+    exec sim/build/eegoread-sim "${sim_args[@]}"
+    ;;
+  test)
+    cmake -S test -B build/test "$@"
+    cmake --build build/test --parallel 8
+    ctest --test-dir build/test --output-on-failure --parallel 8
+    ;;
+  help|--help|-h)
+    cat <<'HELP'
+eegoread — EEGO A4
+
+  ./eegoread build                  Compile; write eegoread.bin in this folder
+  ./eegoread flash                  Compile and install over USB with PlatformIO
+  ./eegoread sim [--no-open]         Run the same UI at http://localhost:8765
+                 [--port N] [--sd DIRECTORY]
+  ./eegoread test                   Build and run host tests
+
+First setup: python3 -m venv .venv
+             .venv/bin/pip install -r requirements.txt
+Needs CMake, Ninja and a C++ compiler. Build once before the first
+simulator run to download its pinned libraries. Simulator books and settings
+stay in sim/sdcard and sim/nvs, outside Git. The simulator cannot verify power,
+physical e-ink refresh or device memory limits. eegoread.bin is an application
+image; use 'flash' for installation, not a full-flash write at address zero.
+HELP
+    ;;
+  *) echo "Unknown command: $command_name. Run ./eegoread help." >&2; exit 2 ;;
+esac

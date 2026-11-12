@@ -28,7 +28,7 @@ class GifDecoderTest : public ::testing::Test {
   std::filesystem::path path;
   void SetUp() override {
     path = std::filesystem::temp_directory_path() /
-           (std::string("crosspoint-gif-") + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".gif");
+           (std::string("eegoread-gif-") + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".gif");
   }
   void TearDown() override { std::filesystem::remove(path); }
   bool inspect(const std::vector<uint8_t>& bytes, GifBasicInfo& info) {

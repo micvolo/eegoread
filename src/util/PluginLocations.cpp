@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 
 namespace PluginLocations {
 

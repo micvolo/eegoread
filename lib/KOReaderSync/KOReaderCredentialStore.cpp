@@ -5,7 +5,7 @@
 #include <ObfuscationUtils.h>
 
 namespace {
-// Default sync server URL. crosspoint-sync speaks the full KOSync protocol, so
+// Default sync server URL. eegoread-sync speaks the full KOSync protocol, so
 // pointing at any other kosync server (e.g. https://sync.koreader.rocks:443)
 // still works via the custom server URL setting.
 constexpr char DEFAULT_SERVER_URL[] = "https://sync.crosspointreader.com";
@@ -45,7 +45,7 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   setCredentials(user, pass);
   setServerUrl(doc["serverUrl"] | "");
 
-  // The default server changed in config v2 (sync.koreader.rocks -> crosspoint-sync).
+  // The default server changed in config v2 (sync.koreader.rocks -> eegoread-sync).
   // A pre-v2 config with credentials and no explicit URL was actively syncing
   // against the old default — pin that URL so the upgrade doesn't switch servers
   // out from under the user. Fresh setups get the new default.
@@ -60,10 +60,10 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
 
   // v3 replaces hostname-based enhanced-progress detection with an explicit
   // protocol profile. Preserve previous behavior on upgrade: only the built-in
-  // CrossPoint URL was enhanced, while every custom URL was strict KOSync.
+  // Eegoread URL was enhanced, while every custom URL was strict KOSync.
   const JsonVariantConst serverTypeValue = doc["serverType"];
   if (cfgVersion < CONFIG_VERSION || serverTypeValue.isNull()) {
-    setServerType(getBaseUrl() == DEFAULT_SERVER_URL ? KOReaderServerType::CROSSPOINT : KOReaderServerType::KOSYNC);
+    setServerType(getBaseUrl() == DEFAULT_SERVER_URL ? KOReaderServerType::EEGOREAD : KOReaderServerType::KOSYNC);
     needsResave = true;
   } else {
     const uint8_t type = serverTypeValue.as<uint8_t>();

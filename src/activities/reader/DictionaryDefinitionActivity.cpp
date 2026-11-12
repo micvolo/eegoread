@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <cstdio>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "HapticFeedback.h"
 #include "ReaderUtils.h"
 #include "components/HeaderBackTapTarget.h"

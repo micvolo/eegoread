@@ -196,7 +196,7 @@ TEST(ClippingAnchors, NfcFocusSegmentsKeepOriginalOffsets) {
 TEST(ClippingAnchors, NfcHyphenationMarksSurviveCacheRoundTrip) {
   Hyphenator::setPreferredLanguage("en");
   GfxRenderer renderer;
-  const auto path = (std::filesystem::temp_directory_path() / "crosspoint-nfc-hyphens.bin").string();
+  const auto path = (std::filesystem::temp_directory_path() / "eegoread-nfc-hyphens.bin").string();
   for (const bool focus : {false, true}) {
     BlockStyle style;
     style.textIndentDefined = true;

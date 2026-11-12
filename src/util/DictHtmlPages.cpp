@@ -10,7 +10,7 @@
 #include <cctype>
 #include <cstring>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 
 namespace {
 

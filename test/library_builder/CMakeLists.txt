@@ -13,5 +13,5 @@ target_include_directories(LibraryBuilderTest PRIVATE
   ${REPO_ROOT}/lib/Serialization
   ${REPO_ROOT}/lib/Utf8
 )
-target_link_libraries(LibraryBuilderTest PRIVATE crosspoint_test_common GTest::gtest_main)
+target_link_libraries(LibraryBuilderTest PRIVATE eegoread_test_common GTest::gtest_main)
 gtest_discover_tests(LibraryBuilderTest)

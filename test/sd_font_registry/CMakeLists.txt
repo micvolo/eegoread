@@ -10,5 +10,5 @@ target_include_directories(SdFontRegistryTest PRIVATE
   ${REPO_ROOT}/lib/Memory
   ${REPO_ROOT}/test/library_builder/stubs
 )
-target_link_libraries(SdFontRegistryTest PRIVATE crosspoint_test_common GTest::gtest_main)
+target_link_libraries(SdFontRegistryTest PRIVATE eegoread_test_common GTest::gtest_main)
 gtest_discover_tests(SdFontRegistryTest)

@@ -1,5 +1,5 @@
 #pragma once
-// Host simulator: the slice of the Arduino core CrossPoint uses.
+// Host simulator: the slice of the Arduino core Eegoread uses.
 
 #include <math.h>
 #include <stdint.h>

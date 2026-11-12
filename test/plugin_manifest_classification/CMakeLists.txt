@@ -7,7 +7,7 @@ target_include_directories(PluginManifestClassificationTest PRIVATE
 )
 
 target_link_libraries(PluginManifestClassificationTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

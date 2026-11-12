@@ -277,7 +277,7 @@ function syncNCXIdentifier(ncxText, mainIdentifier) {
 }
 
 // ===== Embedded font removal =====
-// CrossPoint renders with built-in / SD-card fonts and never loads fonts
+// Eegoread renders with built-in / SD-card fonts and never loads fonts
 // embedded in an EPUB, so they are dead weight (often 100KB-2MB per book).
 const FONT_EXT_REGEX = /\.(ttf|otf|woff2?|eot)$/;
 const FONT_MEDIA_TYPE_REGEX = /^(font\/|application\/font-|application\/x-font-|application\/vnd\.ms-(opentype|fontobject)$)/i;
@@ -1323,7 +1323,7 @@ async function convertEpubFile(file, progressCallback) {
     if (progressCallback) progressCallback((i / entries.length) * 60);
   }
 
-  // Embedded fonts are dropped entirely — CrossPoint never renders with them.
+  // Embedded fonts are dropped entirely — Eegoread never renders with them.
   // Counters cover font files, @font-face rules (incl. data: URI fonts), and
   // encryption.xml shrinkage; they count uncompressed content bytes removed
   // (the final archive-size delta is reported separately by logSummary).
@@ -1359,7 +1359,7 @@ async function convertEpubFile(file, progressCallback) {
         let modified = false;
 
         // Remove width/height attributes from ALL img tags (dimensions may have changed)
-        // This prevents CrossPoint and other readers from using wrong dimensions
+        // This prevents Eegoread and other readers from using wrong dimensions
         const allImgElements = doc.querySelectorAll('img');
         for (const img of allImgElements) {
           if (img.hasAttribute('width')) { img.removeAttribute('width'); modified = true; }

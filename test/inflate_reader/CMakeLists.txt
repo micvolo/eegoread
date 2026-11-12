@@ -12,7 +12,7 @@ target_include_directories(InflateReaderTest PRIVATE
 )
 
 target_link_libraries(InflateReaderTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
   ZLIB::ZLIB
 )

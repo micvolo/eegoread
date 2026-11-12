@@ -19,7 +19,7 @@
 #include <cstdio>
 #include <string>
 
-#include "../../src/network/CrossPointWebServer.h"
+#include "../../src/network/EegoreadWebServer.h"
 #include "../../src/network/FirmwareFlasher.h"
 #include "../../src/network/OtaUpdater.h"
 #include "../host/SimHost.h"
@@ -59,11 +59,11 @@ bool BatteryMonitor::loadDesignCapacity() { return false; }
 void handoffUsbOtgToSerialJtag() {}
 
 // ---- file transfer web server: not simulated ---------------------------------
-CrossPointWebServer::CrossPointWebServer() {}
-CrossPointWebServer::~CrossPointWebServer() {}
-void CrossPointWebServer::begin() { LOG_INF("SIM", "File transfer server is not available in the simulator"); }
-void CrossPointWebServer::handleClient() {}
-CrossPointWebServer::WsUploadStatus CrossPointWebServer::getWsUploadStatus() const { return {}; }
+EegoreadWebServer::EegoreadWebServer() {}
+EegoreadWebServer::~EegoreadWebServer() {}
+void EegoreadWebServer::begin() { LOG_INF("SIM", "File transfer server is not available in the simulator"); }
+void EegoreadWebServer::handleClient() {}
+EegoreadWebServer::WsUploadStatus EegoreadWebServer::getWsUploadStatus() const { return {}; }
 
 // ---- OTA ---------------------------------------------------------------------
 bool OtaUpdater::isUpdateNewer() const { return false; }

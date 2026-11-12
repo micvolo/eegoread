@@ -2,7 +2,7 @@
 
 // FreeInk — random-access byte source.
 //
-// Mirrors FreeInkBook's BookSource shape so adapting an SD file (CrossPoint
+// Mirrors FreeInkBook's BookSource shape so adapting an SD file (Eegoread
 // HalFile, FreeInkBook BookSource, host stdio) is a few lines. The content
 // module never touches a filesystem directly.
 //

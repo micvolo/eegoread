@@ -9,7 +9,7 @@
 #include <memory>
 
 #include "ClockSyncActivity.h"
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "MappedInputManager.h"
 #include "TimezonePickerActivity.h"
 #include "components/UITheme.h"
@@ -31,7 +31,7 @@ const StrId menuNames[ClockSettingsActivity::ITEM_COUNT] = {
     StrId::STR_CLOCK_IN_HEADER, StrId::STR_CLOCK_SYNC_NOW,
 };
 
-const StrId dstNames[CrossPointSettings::CLOCK_DST_MODE_COUNT] = {StrId::STR_CLOCK_DST_AUTO, StrId::STR_STATE_ON,
+const StrId dstNames[EegoreadSettings::CLOCK_DST_MODE_COUNT] = {StrId::STR_CLOCK_DST_AUTO, StrId::STR_STATE_ON,
                                                                   StrId::STR_STATE_OFF};
 }  // namespace
 
@@ -60,7 +60,7 @@ void ClockSettingsActivity::activateIndex(const int index) {
       }
       return;
     case ITEM_DST:
-      SETTINGS.clockDst = (SETTINGS.clockDst + 1) % CrossPointSettings::CLOCK_DST_MODE_COUNT;
+      SETTINGS.clockDst = (SETTINGS.clockDst + 1) % EegoreadSettings::CLOCK_DST_MODE_COUNT;
       timezones::applyToClock();
       break;
     case ITEM_FORMAT:
@@ -92,7 +92,7 @@ void ClockSettingsActivity::buildScreen(UiScreen& screen) {
   // Every value is a flash/translation string or the member time buffer, so
   // the render pass allocates nothing.
   rowItems_[ITEM_TIMEZONE].value = timezones::table()[timezones::activeIndex()].name;
-  const uint8_t dst = SETTINGS.clockDst < CrossPointSettings::CLOCK_DST_MODE_COUNT ? SETTINGS.clockDst : uint8_t{0};
+  const uint8_t dst = SETTINGS.clockDst < EegoreadSettings::CLOCK_DST_MODE_COUNT ? SETTINGS.clockDst : uint8_t{0};
   rowItems_[ITEM_DST].value = I18N.get(dstNames[dst]);
   rowItems_[ITEM_FORMAT].value = SETTINGS.clockFormat == 1 ? tr(STR_CLOCK_FORMAT_12H) : tr(STR_CLOCK_FORMAT_24H);
   GUI.setCheckboxRow(rowItems_[ITEM_SHOW_ON_HOME], SETTINGS.clockShowInHeader);

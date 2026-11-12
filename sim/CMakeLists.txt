@@ -1,8 +1,8 @@
-# Host simulator: builds the real CrossPoint firmware for macOS/Linux with
+# Host simulator: builds the real Eegoread firmware for macOS/Linux with
 # simulated hardware (framebuffer -> image, buttons/touch from a local web UI,
 # SD card -> sim/sdcard). Host-only; not part of any firmware build.
 cmake_minimum_required(VERSION 3.20)
-project(crosspoint_sim C CXX)
+project(eegoread_sim C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,7 +45,7 @@ list(FILTER LIB_SOURCES EXCLUDE REGEX "/lib/miniz/third_party/")  # #included by
 list(FILTER LIB_SOURCES EXCLUDE REGEX "/lib/expat/xmltok_(impl|ns)\\.c$")
 
 # Replaced by sim/hal stubs: network servers, OTA/flash and USB-JTAG plumbing.
-list(FILTER APP_SOURCES EXCLUDE REGEX "/src/network/(CrossPointWebServer|WebDAVHandler|OtaUpdater|FirmwareFlasher|OtaBootSwitch)\\.cpp$")
+list(FILTER APP_SOURCES EXCLUDE REGEX "/src/network/(EegoreadWebServer|WebDAVHandler|OtaUpdater|FirmwareFlasher|OtaBootSwitch)\\.cpp$")
 list(FILTER APP_SOURCES EXCLUDE REGEX "/src/platform/UsbSerialJtagHandoff\\.cpp$")
 
 set(SDK_LIBS
@@ -85,9 +85,9 @@ file(GLOB SIM_SOURCES CONFIGURE_DEPENDS ${SIM}/hal/*.cpp ${SIM}/host/*.cpp)
 # Portable HAL pieces reused as-is.
 list(APPEND SIM_SOURCES ${ROOT}/lib/hal/HalMemory.cpp)
 
-add_executable(crosspoint-sim
+add_executable(eegoread-sim
   ${APP_SOURCES} ${LIB_SOURCES} ${SDK_SOURCES} ${THIRD_PARTY_SOURCES} ${SIM_SOURCES})
-add_dependencies(crosspoint-sim sim-i18n)
+add_dependencies(eegoread-sim sim-i18n)
 
 # ---- include paths -----------------------------------------------------------
 # Simulator stubs first so they shadow Arduino/ESP-IDF headers.
@@ -119,19 +119,19 @@ list(APPEND INCLUDES
   ${LIBDEPS}/AnimatedGIF/src
   ${LIBDEPS}/QRCode/src
 )
-target_include_directories(crosspoint-sim PRIVATE ${INCLUDES})
+target_include_directories(eegoread-sim PRIVATE ${INCLUDES})
 
 # ---- configuration (mirrors [env:eego_a4] + [base]) -------------------------
-target_compile_definitions(crosspoint-sim PRIVATE
-  CROSSPOINT_SIM=1
-  CROSSPOINT_EMULATED=1
+target_compile_definitions(eegoread-sim PRIVATE
+  EEGOREAD_SIM=1
+  EEGOREAD_EMULATED=1
   FREEINK_DEVICE_EEGO_A4=1
   FREEINK_CAP_USB_MSC=0
   FREEINK_CAP_BLE_HID_HOST=0
   BOARD_HAS_PSRAM=1
-  CROSSPOINT_VERSION="2.0.0-eego_a4-sim"
+  EEGOREAD_VERSION="2.0.0-eego_a4-sim"
   ENABLE_SERIAL_LOG=1
-  LOG_LEVEL=2
+  LOG_LEVEL=0
   EINK_DISPLAY_SINGLE_BUFFER_MODE=1
   DISABLE_FS_H_WARNING=1
   DESTRUCTOR_CLOSES_FILE=1
@@ -149,7 +149,7 @@ target_compile_definitions(crosspoint-sim PRIVATE
   ARDUINOJSON_ENABLE_PROGMEM=0
   SIM_SOURCE_DIR="${SIM}"
 )
-target_compile_options(crosspoint-sim PRIVATE
+target_compile_options(eegoread-sim PRIVATE
   -include ${SIM}/stubs/sim_prelude.h
   -w
   -fno-strict-aliasing
@@ -157,4 +157,4 @@ target_compile_options(crosspoint-sim PRIVATE
 )
 find_package(Threads REQUIRED)
 find_package(ZLIB REQUIRED)
-target_link_libraries(crosspoint-sim PRIVATE Threads::Threads ZLIB::ZLIB)
+target_link_libraries(eegoread-sim PRIVATE Threads::Threads ZLIB::ZLIB)

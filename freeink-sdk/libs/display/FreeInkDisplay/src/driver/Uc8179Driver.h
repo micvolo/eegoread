@@ -77,7 +77,7 @@ class Uc8179Driver : public PanelDriver {
   void skipInitialResync() override;
 
   // --- 4-level grayscale (anti-aliasing) ---
-  // CrossPoint supplies two full 1bpp overlay masks. The driver combines them
+  // Eegoread supplies two full 1bpp overlay masks. The driver combines them
   // with the displayed B/W base to recover Factory.bin's absolute 2-bit planes,
   // then sends plane0 -> DTM 0x10 and plane1 -> DTM 0x13. Full-buffer path only
   // (supportsStripGrayscale stays false; conversion needs the complete base).
@@ -112,7 +112,7 @@ class Uc8179Driver : public PanelDriver {
   // Used for both NEW plane (0x13) and OLD-plane sync (0x10).
   void streamPlane(EpdBus& bus, uint8_t ramCmd, const uint8_t* fb, bool invert = false);
   // Stream lhs XOR rhs with the same orientation and white gate padding. Used
-  // to translate CrossPoint's MSB transition mask into stock absolute plane1.
+  // to translate Eegoread's MSB transition mask into stock absolute plane1.
   void streamPlaneXor(EpdBus& bus, uint8_t ramCmd, const uint8_t* lhs, const uint8_t* rhs);
   // Run the vendor XTF_PRE_BW_MID transition with the previous B/W base in
   // DTM1 and the new base in DTM2. It replaces the ordinary B/W activation and
@@ -132,7 +132,7 @@ class Uc8179Driver : public PanelDriver {
   uint32_t _bufferSize;
 
   // Stock Factory.bin uses absolute AA planes and derives its B/W base as
-  // plane0 & plane1. CrossPoint supplies overlay masks after displaying the B/W
+  // plane0 & plane1. Eegoread supplies overlay masks after displaying the B/W
   // base separately, so preserve that base in X4 Pro PSRAM and fold it into the
   // masks. The resulting (plane0,plane1) selectors are black=(0,0), dark=(1,0),
   // light=(0,1), white=(1,1). The allocation temporarily holds absolute plane0,

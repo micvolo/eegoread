@@ -6,7 +6,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "DictionaryDefinitionActivity.h"
 #include "components/UITheme.h"
 

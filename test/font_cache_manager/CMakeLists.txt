@@ -11,7 +11,7 @@ target_include_directories(FontCacheManagerTest PRIVATE
 )
 
 target_link_libraries(FontCacheManagerTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 

@@ -1,5 +1,5 @@
 // Host simulator HalStorage: the SD card is a directory on the host
-// (sim/sdcard by default, or $CROSSPOINT_SIM_SD).
+// (sim/sdcard by default, or $EEGOREAD_SIM_SD).
 #include "HalStorage.h"
 
 #include <Logging.h>

@@ -2,7 +2,7 @@
 // Discovers plugins from the SD card (/api/plugins), loads each plugin.js,
 // and calls its registered render fn with a container + a small api. A plugin
 // is just JS on the SD; adding one needs no firmware change.
-window.CrossPoint = window.CrossPoint || {
+window.Eegoread = window.Eegoread || {
   _pending: null,
   registerPlugin(fn) { this._pending = fn; },
   // --- plugin job queue -------------------------------------------------
@@ -132,6 +132,8 @@ window.CrossPoint = window.CrossPoint || {
     }
   }
 };
+// Existing SD plugins register through this legacy API name.
+window.CrossPoint = window.Eegoread;
 
 // beforeLoad runs once, before the first matching plugin script; a failure
 // there does not stop the plugins from loading. Resolves to false when the
@@ -154,7 +156,7 @@ async function loadPlugins(mount, beforeLoad) {
     container.className = 'card';
     container.id = 'plugin-' + p.name;
     host.appendChild(container);
-    CrossPoint._pending = null;
+    Eegoread._pending = null;
     try {
       await new Promise((resolve, reject) => {
         const s = document.createElement('script');
@@ -162,15 +164,15 @@ async function loadPlugins(mount, beforeLoad) {
         s.onload = resolve; s.onerror = () => reject(new Error('load ' + p.name));
         document.body.appendChild(s);
       });
-      if (typeof CrossPoint._pending === 'function') {
-        CrossPoint._pending(container, {
+      if (typeof Eegoread._pending === 'function') {
+        Eegoread._pending(container, {
           name: p.name,
           dir: p.dir,
-          relay: (m, u, h, b) => CrossPoint.relay(p.name, m, u, h, b),
-          crypto: (op, f) => CrossPoint.crypto(op, f),
-          writeFile: (path, d) => CrossPoint.writeFile(p.name, path, d),
-          fetchToSd: (u, dest, h, o) => CrossPoint.fetchToSd(p.name, u, dest, h, o),
-          registerAction: (a, fn) => CrossPoint.registerAction(p.name, a, fn),
+          relay: (m, u, h, b) => Eegoread.relay(p.name, m, u, h, b),
+          crypto: (op, f) => Eegoread.crypto(op, f),
+          writeFile: (path, d) => Eegoread.writeFile(p.name, path, d),
+          fetchToSd: (u, dest, h, o) => Eegoread.fetchToSd(p.name, u, dest, h, o),
+          registerAction: (a, fn) => Eegoread.registerAction(p.name, a, fn),
           pluginFile: (f) => '/plugin?name=' + encodeURIComponent(p.name) + '&file=' + encodeURIComponent(f)
         });
       }

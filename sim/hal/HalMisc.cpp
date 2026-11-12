@@ -73,7 +73,7 @@ namespace HalSystem {
 void begin() {}
 void checkPanic() {}
 void clearPanic() {}
-std::string getPanicInfo(bool) { return "CrossPoint version: " CROSSPOINT_VERSION "\n\n(simulator: no panic data)"; }
+std::string getPanicInfo(bool) { return "Eegoread version: " EEGOREAD_VERSION "\n\n(simulator: no panic data)"; }
 bool isRebootFromPanic() { return false; }
 }  // namespace HalSystem
 

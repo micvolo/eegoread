@@ -62,7 +62,7 @@ class BmpToBmpTest : public ::testing::Test {
  protected:
   std::filesystem::path path =
       std::filesystem::temp_directory_path() /
-      (std::string("crosspoint-bmp-to-bmp-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+      (std::string("eegoread-bmp-to-bmp-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
   HalFile file;
   void TearDown() override {
     file.close();

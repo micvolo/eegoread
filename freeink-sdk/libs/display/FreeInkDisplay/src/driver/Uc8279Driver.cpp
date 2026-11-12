@@ -60,7 +60,7 @@ void Uc8279Driver::loadBank(EpdBus& bus, const uint8_t (*bank)[43]) {
 }
 
 void Uc8279Driver::loadRawBank(EpdBus& bus, const uint8_t (*bank)[49]) {
-  // CrossPoint delta-AA encodes dark gray as WW rather than stock WB.
+  // Eegoread delta-AA encodes dark gray as WW rather than stock WB.
   // XTH4 rows are VCOM, black, light, dark, white; map them to absolute planes.
   static constexpr uint8_t aaRegisters[5] = {0x20, 0x23, 0x22, 0x21, 0x24};
   static constexpr uint8_t absoluteRegisters[5] = {0x20, 0x24, 0x22, 0x23, 0x21};
@@ -103,7 +103,7 @@ void Uc8279Driver::initController(EpdBus& bus) {
   _isScreenOn = false;
   _firstRefresh = true;
   _oldPlaneValid = false;
-  // Force the first two content paints after boot to GC. CrossPoint paints the
+  // Force the first two content paints after boot to GC. Eegoread paints the
   // boot splash and then home both with FAST; without this, home would be a DU
   // differential over the splash (light waveform -> the splash ghosts through).
   _initialFullsRemaining = 2;
@@ -138,7 +138,7 @@ bool Uc8279Driver::displayStart(EpdBus &bus, const uint8_t *fb,
   // -> no drive -> the splash ghosted through. Use GC (strong clear) for
   // Full/Half, the first paint, a forced resync, and while the boot
   // initial-full budget is unspent (so the first content screen after boot is a
-  // real clear, since CrossPoint paints home with FAST); DU only for a Fast
+  // real clear, since Eegoread paints home with FAST); DU only for a Fast
   // request with a baseline.
   const bool useGc = (mode != RefreshMode::Fast) || !_oldPlaneValid ||
                      _forceFullSyncNext || _initialFullsRemaining > 0;
@@ -258,7 +258,7 @@ void Uc8279Driver::deepSleep(EpdBus& bus) {
 }
 
 // --- 4-level grayscale / anti-aliasing --------------------------------------
-// Structure mirrors the UC8253 X3 sibling (same board/glass, same CrossPoint
+// Structure mirrors the UC8253 X3 sibling (same board/glass, same Eegoread
 // plane generation): LSB -> DTM1 (old), MSB -> DTM2 (new), the XTF_AA external
 // LUT resolves the 4 levels. The only UC8279 specifics are the LUT loading
 // (raw 49-byte tables) and the single-byte CDI.

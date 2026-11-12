@@ -1,7 +1,7 @@
 #pragma once
 
 // Optional adapter: FreeInkUI DrawTarget backed by the GfxRenderer used in
-// CrossPoint and CrossInk (the same class in both forks). Header-only and
+// Eegoread and CrossInk (the same class in both forks). Header-only and
 // include-driven like FreeInkUIInputManager.h — FreeInkUI itself stays
 // dependency-free, and this header only compiles in firmwares that provide
 // <GfxRenderer.h>.
@@ -16,7 +16,7 @@
 // Only compile the adapter when the firmware actually provides GfxRenderer.
 // Without this guard, merely including this header (directly or transitively)
 // in an SDK app that has no GfxRenderer hard-fails the build. Apps that don't
-// use CrossPoint should draw through FreeInkUIDisplayTarget.h instead.
+// use Eegoread should draw through FreeInkUIDisplayTarget.h instead.
 #if __has_include(<GfxRenderer.h>)
 #define FREEINK_HAVE_GFX_RENDERER 1
 #include <GfxRenderer.h>

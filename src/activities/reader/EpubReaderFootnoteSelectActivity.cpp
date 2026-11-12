@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 

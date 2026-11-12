@@ -12,7 +12,7 @@
 #include <string>
 #include <utility>
 
-#include "CrossPointSettings.h"
+#include "EegoreadSettings.h"
 #include "fontIds.h"
 
 namespace textsettings {
@@ -24,7 +24,7 @@ namespace {
 
 // Map the paragraph-alignment setting to the engine's CssTextAlign (BOOK_STYLE = justified)
 CssTextAlign toCssAlign(uint8_t align) {
-  if (align == CrossPointSettings::BOOK_STYLE) return CssTextAlign::Justify;
+  if (align == EegoreadSettings::BOOK_STYLE) return CssTextAlign::Justify;
   return static_cast<CssTextAlign>(align);
 }
 

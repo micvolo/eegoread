@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Files - CrossPoint Reader</title>
+  <title>Files - Eegoread Reader</title>
   <style>
     .page-header {
       display: flex;
@@ -865,7 +865,7 @@
     }
   </style>
   <link rel="stylesheet" href="/assets/web.css" />
-  <link rel="icon" type="image/svg+xml" href="/assets/crosspoint-icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/assets/eegoread-icon.svg" />
 </head>
 <body class="web-ui">
 <!--#include file="shared/Header.html.inc" -->
@@ -1217,7 +1217,7 @@
 
   if (currentPath !== '/') {
     const leaf = currentPath.split('/').filter(Boolean).pop();
-    if (leaf) document.title = leaf + ' - Files - CrossPoint Reader';
+    if (leaf) document.title = leaf + ' - Files - Eegoread Reader';
   }
 
   // Network status monitoring
@@ -1312,7 +1312,7 @@
   }
 
   async function hydrate() {
-    // Fetch CrossPoint version
+    // Fetch Eegoread version
     fetchVersion();
 
     // Load any SD-hosted plugins that mount on the File Manager page.
@@ -2730,7 +2730,7 @@ let ENABLE_GRAYSCALE = DEFAULT_ENABLE_GRAYSCALE;
 let ENABLE_AUTO_CROP = DEFAULT_ENABLE_AUTO_CROP;
 let HANDEDNESS = 'right'; // 'right' = clockwise (right-handed), 'left' = counter-clockwise (left-handed)
 let OVERLAP_PERCENT = 5; // Minimum overlap percentage for splits (5%, 10%, 15%)
-const UPLOAD_SETTINGS_STORAGE_KEY = 'crosspoint.files.uploadSettings.v1';
+const UPLOAD_SETTINGS_STORAGE_KEY = 'eegoread.files.uploadSettings.v1';
 const DEFAULT_UPLOAD_SETTINGS = Object.freeze({
   convertBeforeUpload: false,
   renameFromMetadata: false,
@@ -2819,8 +2819,8 @@ const logSection = document.getElementById('log-section');
 const logContainer = document.getElementById('log-container');
 const exportLogCheckbox = document.getElementById('export-log-checkbox');
 
-// CrossPoint version (fetched from API)
-let crosspointVersion = 'Unknown';
+// Eegoread version (fetched from API)
+let eegoreadVersion = 'Unknown';
 
 // Fetch version from API
 async function fetchVersion() {
@@ -2828,7 +2828,7 @@ async function fetchVersion() {
     const response = await fetch('/api/status');
     if (response.ok) {
       const data = await response.json();
-      crosspointVersion = data.version || 'Unknown';
+      eegoreadVersion = data.version || 'Unknown';
       if (data.device === 'X3' || data.device === 'X4') {
         DETECTED_DEVICE = data.device;
         applyDeviceTarget();
@@ -3176,7 +3176,7 @@ function exportLogToFile(filename = null, isBatch = false) {
   }
   // Extract text from log entries
   const entries = logContainer.querySelectorAll('.log-entry');
-  let logText = `CrossPoint Reader ${crosspointVersion} - EPUB Conversion Log\n`;
+  let logText = `Eegoread Reader ${eegoreadVersion} - EPUB Conversion Log\n`;
   logText += `Generated: ${new Date().toLocaleString()}\n`;
   logText += `${'='.repeat(60)}\n\n`;
 

@@ -45,7 +45,7 @@ namespace content {
 namespace {
 
 // RsaKey is ~8.4 KB with wolfSSL's embedded math configuration. Keeping one
-// as a local overflows CrossPoint's 8 KB render/loop task stacks before
+// as a local overflows Eegoread's 8 KB render/loop task stacks before
 // wc_InitRsaKey() even returns. Own it on the heap and centralize cleanup.
 class ScopedRsaKey {
  public:

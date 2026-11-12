@@ -23,7 +23,7 @@
 class KOReaderSyncActivity final : public Activity, private UiAppHost {
  public:
   explicit KOReaderSyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& epubPath,
-                                CrossPointPosition localPosition, SavedProgressPosition localKoPos,
+                                EegoreadPosition localPosition, SavedProgressPosition localKoPos,
                                 std::string localChapterName, const bool pluginEventsOnly = false);
 
   void onEnter() override;
@@ -49,7 +49,7 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   std::shared_ptr<Epub> epub;  // null until lazy-loaded after TLS in performSync()
   std::string epubPath;
   std::string localChapterName;
-  CrossPointPosition localPosition;
+  EegoreadPosition localPosition;
 
   State state = WIFI_SELECTION;
   std::string statusMessage;
@@ -58,7 +58,7 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   // Remote progress data
   bool hasRemoteProgress = false;
   KOReaderProgress remoteProgress;
-  CrossPointPosition remotePosition;
+  EegoreadPosition remotePosition;
 
   // Local progress as KOReader format (pre-computed before Epub was released)
   SavedProgressPosition localProgress;

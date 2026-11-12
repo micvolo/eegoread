@@ -43,7 +43,7 @@ constexpr uint16_t ENDIAN_BIG = 0x01;  // big-endian pixel words
 
 constexpr unsigned long READY_TIMEOUT_MS = 3000;
 
-// One pixel's 4bpp value from CrossPoint's anti-aliasing planes (base B/W + LSB +
+// One pixel's 4bpp value from Eegoread's anti-aliasing planes (base B/W + LSB +
 // MSB), matching the LilyGo ED047TC1 mapping: a set base bit is white; otherwise
 // MSB/LSB pick light/dark; clear is black. IT8951 4bpp: 0x0=black .. 0xF=white.
 inline uint8_t gray4(uint8_t base, uint8_t lsb, uint8_t msb, uint8_t mask) {

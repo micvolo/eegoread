@@ -20,7 +20,7 @@ class DictionaryHtmlPagesTest : public ::testing::Test {
     // ctest runs each case as its own process; a shared staging file lets a
     // concurrent case truncate or remove it mid-parse.
     Storage.dictionaryTempPath = (std::filesystem::temp_directory_path() /
-                                  (std::string("crosspoint-dicthtml-") +
+                                  (std::string("eegoread-dicthtml-") +
                                    ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".tmp"))
                                      .string();
   }

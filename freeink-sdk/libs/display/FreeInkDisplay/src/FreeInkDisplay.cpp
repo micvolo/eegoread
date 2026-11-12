@@ -519,7 +519,7 @@ void FreeInkDisplay::returnBuildStorage() {
 
 #ifndef EINK_DISPLAY_SINGLE_BUFFER_MODE
 // Secondary-buffer release/realloc is available on every dual-buffer build, not
-// just PSRAM ones: CrossPoint's C3 (no PSRAM) lends the ~48-52 KB secondary
+// just PSRAM ones: Eegoread's C3 (no PSRAM) lends the ~48-52 KB secondary
 // buffer out of internal DRAM during chapter compilation. allocFrameBufferStorage()
 // is PSRAM-first with a malloc fallback, so this is correct with or without PSRAM.
 bool FreeInkDisplay::releaseSecondaryBuffer() {
@@ -783,7 +783,7 @@ void FreeInkDisplay::displayAsyncImpl(RefreshMode mode, bool turnOffScreen, bool
 }
 
 // ============================================================================
-// CrossPoint EInkDisplay compatibility surface
+// Eegoread EInkDisplay compatibility surface
 // ============================================================================
 
 void FreeInkDisplay::triggerDisplay(RefreshMode mode, bool turnOffScreen) {
@@ -1078,7 +1078,7 @@ void FreeInkDisplay::cleanupGrayscaleWithPreviousBuffer() {
   //                frameBuffer is the write buffer: the previously displayed frame, or a
   //                half-rendered page.
   //   released  -- a host that seeds frameBuffer from the displayed frame before freeing (the
-  //                CrossPoint HAL does) makes it briefly correct, but that happens upstream of
+  //                Eegoread HAL does) makes it briefly correct, but that happens upstream of
   //                this call. Every caller of this function is the tail (or the abort point) of
   //                a grayscale plane pass, and those passes clear frameBuffer to 0x00 and render
   //                a plane into it -- twice. By the time we get here the "seeded" frame is an

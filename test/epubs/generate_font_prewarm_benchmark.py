@@ -56,8 +56,8 @@ FILES = {
     "OEBPS/content.opf": """<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="book-id">crosspoint-font-prewarm-benchmark</dc:identifier>
-    <dc:title>CrossPoint Font Prewarm Benchmark</dc:title>
+    <dc:identifier id="book-id">eegoread-font-prewarm-benchmark</dc:identifier>
+    <dc:title>Eegoread Font Prewarm Benchmark</dc:title>
     <dc:language>en</dc:language>
     <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
   </metadata>

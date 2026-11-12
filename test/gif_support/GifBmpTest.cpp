@@ -42,7 +42,7 @@ class GifBmpTest : public ::testing::Test {
   HalFile file;
   void SetUp() override {
     path = std::filesystem::temp_directory_path() /
-           (std::string("crosspoint-gif-bmp-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+           (std::string("eegoread-gif-bmp-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
     open(image());
   }
   void TearDown() override {

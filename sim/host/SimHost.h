@@ -36,7 +36,7 @@ void pushInput(const InputEvent& ev);
 // Pops the next due event (atMs <= now). Returns false if none is due.
 bool popDueInput(uint64_t nowMs, InputEvent& out);
 bool hasPendingInput();
-// Parse and enqueue a text command script (see sim/README.md). Returns an error
+// Parse and enqueue button/touch commands. Returns an error
 // message, or empty on success.
 std::string runInputScript(const std::string& script);
 

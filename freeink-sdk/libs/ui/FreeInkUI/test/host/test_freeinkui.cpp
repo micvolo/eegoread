@@ -1336,7 +1336,7 @@ void testScreenListContentSizing() {
   }
 }
 
-// Crosspoint supplies its non-touch theme row height through the shared
+// Eegoread supplies its non-touch theme row height through the shared
 // minimum. Small fonts must not shrink those rows back to content-only size.
 void testScreenListThemeMinimum() {
   class FontDrawTarget : public FakeDrawTarget {

@@ -22,7 +22,7 @@ target_compile_definitions(KOReaderXPathResolverTest PRIVATE
 )
 
 target_link_libraries(KOReaderXPathResolverTest PRIVATE
-  crosspoint_test_common
+  eegoread_test_common
   GTest::gtest_main
 )
 
