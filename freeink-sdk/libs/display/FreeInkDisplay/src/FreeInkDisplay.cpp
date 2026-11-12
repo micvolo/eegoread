@@ -19,50 +19,7 @@
 
 #include "driver/PanelDriver.h"
 
-// Which panel drivers link is derived from the device set (-DFREEINK_DEVICE_*)
-// in BoardConfig.h, included above, which defines each FREEINK_DRIVER_* to 0/1.
-// A build links the drivers it can reach and selects among them at runtime
-// (X3 + X4 both link in the generic C3 build; setDisplayX3() picks at runtime).
-
-#if FREEINK_DRIVER_SSD1677
-#include "driver/Ssd1677Driver.h"
-#endif
-#if FREEINK_DEVICE_PICCO || FREEINK_DEVICE_STICKY
-#include "driver/Ssd2677Driver.h"
-#endif
-#if FREEINK_DRIVER_UC8253_X3
-#include "driver/Uc8253X3Driver.h"
-#endif
-#if FREEINK_DRIVER_UC8279
-#include "driver/Uc8279Driver.h"
-#endif
-#if FREEINK_DRIVER_UC8179
-#include "driver/Uc8179Driver.h"
-#endif
-#if FREEINK_DRIVER_UC8279_X4
-#include "driver/Uc8279X4Driver.h"
-#endif
-#if FREEINK_DRIVER_UC8279C
 #include "driver/Uc8279cA4Driver.h"
-#endif
-#if FREEINK_DRIVER_ED2208
-#include "driver/Ed2208M5Driver.h"
-#endif
-#if FREEINK_DRIVER_M5_OFFICIAL
-#include "driver/M5OfficialDriver.h"
-#endif
-#if FREEINK_DRIVER_UC8253_MURPHY
-#include "driver/Uc8253MurphyDriver.h"
-#endif
-#if FREEINK_DRIVER_LGFX_EPD
-#include "driver/LgfxEpdDriver.h"
-#endif
-#if FREEINK_DRIVER_IT8951
-#include "driver/It8951Driver.h"
-#endif
-#if FREEINK_DRIVER_PAPER_MONO
-#include "driver/PaperMonoDriver.h"
-#endif
 
 namespace freeink {
 namespace {
@@ -134,121 +91,9 @@ FreeInkDisplay::FreeInkDisplay(int8_t, int8_t, int8_t, int8_t, int8_t, int8_t)
 {
 }
 
-void FreeInkDisplay::setDisplayX3() {
-  _panelSel = PanelSel::X3;
-  // Swap the active profile to X3's sibling so resolution (and any board-level
-  // reads, e.g. touch mapping) come from BoardProfile, like every other device.
-  // Called before begin(), so the X3 driver singleton sees 792x528 at construction.
-  // If the boot probe already selected the UC8279 X3 sibling, keep it — both
-  // X3 profiles route through PanelSel::X3 and share their geometry.
-  if (BoardConfig::ACTIVE.board != BoardConfig::Board::XteinkX3Uc8279) {
-    BoardConfig::selectDevice(BoardConfig::Board::XteinkX3);
-  }
-  displayWidth = X3_DISPLAY_WIDTH;
-  displayHeight = X3_DISPLAY_HEIGHT;
-  displayWidthBytes = X3_DISPLAY_WIDTH_BYTES;
-  bufferSize = X3_BUFFER_SIZE;
-}
-
-void FreeInkDisplay::setDisplayM5PaperColor() {
-  _panelSel = PanelSel::M5;
-  // Landscape memory layout (panel is physically 600x400).
-  displayWidth = 600;
-  displayHeight = 400;
-  displayWidthBytes = 600 / 8;
-  bufferSize = static_cast<uint32_t>(displayWidthBytes) * displayHeight;
-}
-
 void FreeInkDisplay::selectDriver() {
-  // Selection is purely _panelSel + the linked FREEINK_DRIVER_* set — no device
-  // names. Multi-driver C3 builds pick X3 vs X4 via setDisplayX3(); single-driver
-  // builds (M5/Murphy/de-link/LilyGo) fall through to the one linked driver below.
-  switch (_panelSel) {
-#if FREEINK_DRIVER_M5_OFFICIAL || FREEINK_DRIVER_ED2208
-    case PanelSel::M5:
-#if FREEINK_DRIVER_M5_OFFICIAL
-      _driver = &m5OfficialDriver();  // M5 official M5GFX backend
-#else
-      _driver = &ed2208M5Driver();  // fast hand-rolled ED2208 backend
-#endif
-      break;
-#endif
-#if FREEINK_DRIVER_UC8253_X3 || FREEINK_DRIVER_UC8279
-    case PanelSel::X3:
-      // Two X3 production runs share the panel selection: the original UC8253
-      // and the newer UC8279d. Which one is running was decided before begin()
-      // (XteinkDetect display probe -> selectDevice), so route on the ACTIVE
-      // profile's controller here.
-#if FREEINK_DRIVER_UC8279
-      if (BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279) {
-        _driver = &uc8279Driver();
-        break;
-      }
-#endif
-#if FREEINK_DRIVER_UC8253_X3
-      _driver = &uc8253X3Driver();
-#endif
-      break;
-#endif
-    case PanelSel::X4:
-    default:
-#if FREEINK_DRIVER_UC8179
-      // Newer X4 / X4 Pro batches swap the SSD1677 for an UltraChip part.
-      // Which silicon a unit carries is decided before begin() by the boot-time
-      // display-bus probe (probe-only; NVS hw_calib/screenType is diagnostics),
-      // which sets ACTIVE.displayController (and, for the UC8279 800x480
-      // variant, ACTIVE.displayControllerVariant from the VER LUT_VER byte).
-      if (BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8179) {
-        _driver = &uc8179Driver();
-        break;
-      }
-#endif
-#if FREEINK_DRIVER_UC8279_X4
-      // UC8279 (800x480) — the second UltraChip variant of this panel. Distinct
-      // from the X3's UC8279d driver, which routes via PanelSel::X3 above.
-      if (BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279) {
-        _driver = &uc8279X4Driver();
-        break;
-      }
-#endif
-#if FREEINK_DEVICE_PICCO
-      // Onyx Picco: the panel ID decides between the SSD1677 panels and the
-      // SE0400NQW47 on the stock "SSD2677" path.
-      if (BoardConfig::isPicco() && piccoProbePanel() == PiccoSe0400nqw47) {
-        _driver = &ssd2677Driver();
-        break;
-      }
-#endif
-#if FREEINK_DEVICE_STICKY
-      // Newer Stickys carry an SSD2677 in place of the SSD1677.
-      if (BoardConfig::ACTIVE.board == BoardConfig::Board::Sticky && stickyHasSsd2677()) {
-        _driver = &ssd2677Driver();
-        break;
-      }
-#endif
-#if FREEINK_DRIVER_UC8279C
-      _driver = &uc8279cA4Driver();
-#elif FREEINK_DRIVER_SSD1677
-      _driver = &ssd1677Driver();
-#elif FREEINK_DRIVER_PAPER_MONO
-      _driver = &paperMonoDriver();
-#elif FREEINK_DRIVER_UC8253_MURPHY
-      _driver = &uc8253MurphyDriver();
-#elif FREEINK_DRIVER_M5_OFFICIAL
-      _driver = &m5OfficialDriver();
-#elif FREEINK_DRIVER_ED2208
-      _driver = &ed2208M5Driver();
-#elif FREEINK_DRIVER_UC8253_X3
-      _driver = &uc8253X3Driver();
-#elif FREEINK_DRIVER_LGFX_EPD
-      _driver = &lgfxEpdDriver();
-#elif FREEINK_DRIVER_IT8951
-      _driver = &it8951Driver();
-#endif
-      break;
-  }
-  // A driver chosen after setInverted() (begin(), setDisplayX3()) must still
-  // learn the standing content polarity.
+  _driver = &uc8279cA4Driver();
+  // begin() must preserve a content polarity chosen before the driver exists.
   if (_driver) _driver->setBackgroundHint(_inverted);
 }
 
@@ -427,7 +272,7 @@ FreeInkDisplay::RefreshMode FreeInkDisplay::resolveReleasedMode(RefreshMode mode
   // both planes and cannot ghost off a stale baseline. X3 keeps its baseline in the
   // controller (DTM1) and M5 uses a different model, so a host-side release never
   // degrades their fast path — no downgrade there.
-  if (mode == FAST_REFRESH && _panelSel == PanelSel::X4 && !frameBufferActive && !_singleBufferFastDiff) {
+  if (mode == FAST_REFRESH && !frameBufferActive && !_singleBufferFastDiff) {
     return HALF_REFRESH;
   }
   return mode;
@@ -710,8 +555,7 @@ void FreeInkDisplay::displayBuffer(RefreshMode mode, bool turnOffScreen) {
   swapBuffers();
 #endif
   _inversionDirty = false;
-  // X4 re-seeds RED from the displayed frame inside display(); X3 has no RED plane.
-  if (_panelSel != PanelSel::X3) _redRamSynced = true;
+  _redRamSynced = true;
 }
 
 void FreeInkDisplay::displayBufferAsync(RefreshMode mode) { displayAsyncImpl(mode, /*turnOffScreen=*/false); }
@@ -744,14 +588,6 @@ void FreeInkDisplay::displayAsyncImpl(RefreshMode mode, bool turnOffScreen, bool
     _refreshPending = _driver->displayStart(_bus, frameBuffer, nullptr, toInternal(mode), turnOffScreen);
     _pendingSingleBufferFrame = frameBuffer;
     _shadowValid = false;
-    return;
-  }
-  // The shadow contract lets the caller redraw the framebuffer immediately —
-  // a panel whose displayFinish() re-reads the frame (X3 DTM1 sync) cannot
-  // honor that; take the blocking path there. Use the noShadow entry (with its
-  // frame-intact contract) or triggerDisplay() for X3 overlap.
-  if (_panelSel == PanelSel::X3) {
-    displayBuffer(mode, turnOffScreen);
     return;
   }
   if (_asyncShadow == nullptr) {
@@ -809,18 +645,10 @@ void FreeInkDisplay::triggerDisplay(RefreshMode mode, bool turnOffScreen) {
   swapBuffers();
 #endif
   _refreshPending = deferred;
-  // X4 refreshes complete inline in displayStart() and re-seed RED from the
-  // displayed frame; X3 has no RED plane. Keep the advisory flag truthful.
-  if (_panelSel != PanelSel::X3) _redRamSynced = !deferred;
+  _redRamSynced = !deferred;
 }
 
 void FreeInkDisplay::triggerDisplayAsync(RefreshMode mode, bool turnOffScreen) {
-  if (_panelSel == PanelSel::X3) {
-    // X3's triggerDisplay() already returns while the waveform runs;
-    // completeDisplay() remains its finish and finishDisplayAsync() a no-op.
-    triggerDisplay(mode, turnOffScreen);
-    return;
-  }
   displayAsyncImpl(mode, turnOffScreen);
   // The waveform is reading RED; until something re-seeds it (the grayscale
   // cleanup that follows in the inline-AA flow, or the next blocking display)
@@ -835,9 +663,6 @@ void FreeInkDisplay::finishDisplayAsync() { syncPendingAsync(); }
 void FreeInkDisplay::completeDisplay() { syncPendingAsync(); }
 
 void FreeInkDisplay::syncRedRamFromFrameBuffer() {
-  // X3 has no host-managed previous-frame plane (its baseline lives in DTM1); the
-  // advisory flag is meaningless there.
-  if (_panelSel == PanelSel::X3) return;
   DisplayPmLock pmLock;
 #ifdef EINK_DISPLAY_SINGLE_BUFFER_MODE
   // Single-buffer builds: the driver reseeds RED from the framebuffer after every

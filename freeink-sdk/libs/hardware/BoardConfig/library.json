@@ -1,7 +1,7 @@
 {
   "name": "BoardConfig",
   "version": "2.0.0",
-  "description": "FreeInk board hardware profiles: compile-time-selected pinout and capability descriptors (display, SD, input, touch, frontlight, audio) consumed by every FreeInk driver.",
+  "description": "EEGO A4 pinout, capabilities and optional hardware configuration for Eegoread's bundled SDK.",
   "keywords": "board, config, hal, pins",
   "authors": [{"name": "FreeInk SDK Contributors"}],
   "dependencies": {},

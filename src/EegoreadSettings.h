@@ -436,7 +436,7 @@ class EegoreadSettings : public PersistableStore<EegoreadSettings> {
   void* sdFontResolverCtx = nullptr;
 
   uint16_t getPowerButtonDuration() const {
-    return (shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::SLEEP) ? 10 : 400;
+    return (shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::SLEEP) ? 10 : 320;
   }
   int getReaderFontId() const;
 

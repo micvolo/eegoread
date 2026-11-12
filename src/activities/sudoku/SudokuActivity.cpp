@@ -155,7 +155,7 @@ void SudokuActivity::loop() {
     }
     const auto next = MappedInputManager::Button::NavNext;
     const auto previous = MappedInputManager::Button::NavPrevious;
-    if (mappedInput.wasLongPressed(next, 700) || mappedInput.wasLongPressed(previous, 700)) {
+    if (mappedInput.wasLongPressed(next, 560) || mappedInput.wasLongPressed(previous, 560)) {
       input.clear();
       changed = true;
     } else if (mappedInput.wasReleased(next)) {

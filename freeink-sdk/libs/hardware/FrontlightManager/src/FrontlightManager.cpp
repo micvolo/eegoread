@@ -3,7 +3,6 @@
 #if FREEINK_CAP_FRONTLIGHT
 #include "FrontlightManager.h"
 
-#include <M5Pm1.h>
 #include <Wire.h>
 #include <driver/gpio.h>  // gpio_hold_en/dis in prepareForDeepSleep()/begin()
 #ifdef FREEINK_FRONTLIGHT_LS
@@ -49,27 +48,6 @@ constexpr uint32_t perceptualDuty(uint32_t pct, uint32_t full) {
   if (pct > 100) pct = 100;
   const uint32_t duty = (full * GAMMA_TABLE[pct] + 32767u) / 65535u;
   return duty ? duty : 1u;
-}
-
-// Paper Mono: the PWM lives in the M5PM1 PMIC, not the ESP. PM1 GPIO3 routed to
-// alt-function PWM0 drives the AW9967 frontlight driver. Duty register is
-// 12-bit; the high byte's bit 4 is the channel-enable bit. Perception-weighted
-// like M5Unified's bring-up: duty = brightness^2 scaled into 12 bits.
-constexpr uint8_t PM1_PWM_ENABLE = 0x10;
-
-void pm1FrontlightAttach(uint32_t freqHz) {
-  freeink::m5pm1::beginBus();
-  // GPIO3 to push-pull, alt-function PWM0.
-  freeink::m5pm1::updateReg(freeink::m5pm1::REG_GPIO_DRV, 1u << 3, 0);
-  freeink::m5pm1::updateReg(freeink::m5pm1::REG_GPIO_FUNC0, 0xC0, 0xC0);
-  freeink::m5pm1::writeReg16(freeink::m5pm1::REG_PWM_FREQ_L, static_cast<uint16_t>(freqHz));
-}
-
-void pm1FrontlightWrite(uint32_t pct) {
-  const uint32_t duty = (pct * pct * 4095u) / 10000u;  // 0-100% -> 12-bit, gamma ~2
-  const uint8_t data[2] = {static_cast<uint8_t>(duty & 0xFF),
-                           static_cast<uint8_t>(((duty >> 8) & 0x0F) | (duty ? PM1_PWM_ENABLE : 0))};
-  freeink::m5pm1::writeBytes(freeink::m5pm1::REG_PWM0_DUTY_L, data, sizeof(data));
 }
 
 // Fixed LEDC channels for the Arduino-ESP32 2.x path (3.x keys by GPIO and allocates
@@ -227,12 +205,6 @@ void FrontlightManager::begin() {
     }
   }
 #endif
-  if (fl.viaPm1Pwm) {
-    pm1FrontlightAttach(fl.pwmFrequency);
-    _begun = true;
-    setBrightness(0);
-    return;
-  }
   if (fl.gpio == BoardConfig::PIN_UNASSIGNED) return;
 
   // prepareForDeepSleep() latched these pads at the LED's off level, and the
@@ -475,10 +447,6 @@ void FrontlightManager::apply() {
     return;
   }
 #endif
-  if (fl.viaPm1Pwm) {
-    pm1FrontlightWrite(_brightness);
-    return;
-  }
   if (fl.gpio == BoardConfig::PIN_UNASSIGNED) return;
 
   const uint32_t full = maxDuty(fl.pwmResolutionBits);
@@ -640,13 +608,6 @@ void FrontlightManager::setBrightnessLevel(uint8_t level) {
 void FrontlightManager::prepareForDeepSleep() {
 #if FREEINK_CAP_FRONTLIGHT
   const auto& fl = BoardConfig::ACTIVE.frontlight;
-  if (fl.viaPm1Pwm) {
-    // Paper Mono: the PWM lives in the M5PM1, so there is no ESP pad to park.
-    // Zero the duty (clearing the channel-enable bit) so the AW9967 is dark even
-    // if the EPD rail feeding it is still up when we sleep.
-    if (_begun) pm1FrontlightWrite(0);
-    return;
-  }
   parkPinForSleep(fl.gpio, LEDC_CH_COOL, fl.activeHigh);
   parkPinForSleep(fl.gpioWarm, LEDC_CH_WARM, fl.activeHigh);
 #endif

@@ -19,7 +19,7 @@ namespace fui = freeink::ui;
 
 namespace {
 
-constexpr int ENTER_DELETE_MODE_MS = 700;
+constexpr int ENTER_DELETE_MODE_MS = 560;
 
 }  // namespace
 

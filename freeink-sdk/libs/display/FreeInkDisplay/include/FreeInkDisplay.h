@@ -4,10 +4,7 @@
 //
 // FreeInkDisplay is the stable, hardware-independent display API the firmware
 // calls. It owns the framebuffer(s) and geometry and delegates every panel
-// operation to a PanelDriver selected at begin(). Drivers per controller
-// (SSD1677, UC8253-X3, ED2208-M5, UC8253-Murphy) live in standalone files and
-// are linked per build; X3 and X4 are both linked in the generic ESP32-C3 bin
-// and chosen at runtime (setDisplayX3()), so one binary drives both.
+// operation to the EEGO A4 UC8279C PanelDriver selected at begin().
 //
 // The public surface below is byte-compatible with the EInkDisplay API, so
 // firmware builds unchanged through the EInkDisplay.h alias.
@@ -32,10 +29,6 @@ class FreeInkDisplay {
 
   // Refresh modes (public contract — full / balanced-half / fast).
   enum RefreshMode { FULL_REFRESH, HALF_REFRESH, FAST_REFRESH };
-
-  // Select panel geometry/controller before begin().
-  void setDisplayX3();
-  void setDisplayM5PaperColor();
 
   // M5 PaperColor: run the next refresh's OTP waveform to completion (one-shot).
   void requestCompleteWaveformNextRefresh();
@@ -75,18 +68,12 @@ class FreeInkDisplay {
 
   void begin();
 
-  // Legacy compile-time dimensions kept for compatibility.
-  static constexpr uint16_t DISPLAY_WIDTH = 800;
-  static constexpr uint16_t DISPLAY_HEIGHT = 480;
+  // Compile-time geometry and runtime profile share the A4 source of truth.
+  static constexpr uint16_t DISPLAY_WIDTH = BoardConfig::EEGO_A4.displayWidth;
+  static constexpr uint16_t DISPLAY_HEIGHT = BoardConfig::EEGO_A4.displayHeight;
   static constexpr uint16_t DISPLAY_WIDTH_BYTES = DISPLAY_WIDTH / 8;
   static constexpr uint32_t BUFFER_SIZE = DISPLAY_WIDTH_BYTES * DISPLAY_HEIGHT;
-  static constexpr uint16_t X3_DISPLAY_WIDTH = 792;
-  static constexpr uint16_t X3_DISPLAY_HEIGHT = 528;
-  static constexpr uint16_t X3_DISPLAY_WIDTH_BYTES = X3_DISPLAY_WIDTH / 8;
-  static constexpr uint32_t X3_BUFFER_SIZE = X3_DISPLAY_WIDTH_BYTES * X3_DISPLAY_HEIGHT;
-  // Sized to the largest panel in the build — derived from the device set in the
-  // registry (no device names here). One binary holds whichever panel is
-  // runtime-selected; a single-device build gets exactly that panel's size.
+  // A4 framebuffer: 768 / 8 * 552 bytes.
   static constexpr uint32_t MAX_BUFFER_SIZE = BoardConfig::MAX_FRAMEBUFFER_BYTES;
 
   // Selected controller/backend identity; nullptr until a driver is selected by begin().
@@ -250,7 +237,7 @@ class FreeInkDisplay {
   // BW frame, i.e. a fast differential can diff against it. Always false on X3.
   // Diagnostic/advisory: FreeInk's SSD1677 driver keeps RED re-seeded after every
   // refresh, so the baseline is maintained without an explicit sync.
-  bool isRedRamSynced() const { return _panelSel != PanelSel::X3 && _redRamSynced; }
+  bool isRedRamSynced() const { return _redRamSynced; }
   // Re-establish the X4 RED-RAM differential baseline from the displayed frame.
   // On FreeInk the SSD1677 driver already re-seeds RED after each single-buffer
   // refresh, so this only refreshes the advisory flag; kept for API parity.
@@ -271,8 +258,8 @@ class FreeInkDisplay {
   void setFastGrayscaleLut(bool fast) { _fastGrayscaleLut = fast; }
   bool getFastGrayscaleLut() const { return _fastGrayscaleLut; }
 
-  // True when the runtime-selected panel is the Xteink X3 (X4 returns false).
-  bool isX3Mode() const { return _panelSel == PanelSel::X3; }
+  // Compatibility query: the bundled driver is always the A4 UC8279C.
+  bool isX3Mode() const { return false; }
 
   // EXPERIMENTAL: Windowed update - display only a rectangular region
   void displayWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool turnOffScreen = false);
@@ -472,9 +459,6 @@ class FreeInkDisplay {
   // driver should diff against for `effectiveMode`.
   const uint8_t* consumePrevFrameFor(RefreshMode effectiveMode);
 #endif
-
-  enum class PanelSel : uint8_t { X4, X3, M5 };
-  PanelSel _panelSel = PanelSel::X4;
 
   // Eegoread compatibility state (see the compatibility surface above).
   // _redRamSynced mirrors whether the X4 RED-RAM baseline is current (advisory);

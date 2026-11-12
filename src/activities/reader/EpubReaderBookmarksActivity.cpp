@@ -17,7 +17,7 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr int ENTER_ACTIONS_MODE_MS = 700;
+constexpr int ENTER_ACTIONS_MODE_MS = 560;
 }  // namespace
 
 EpubReaderBookmarksActivity::EpubReaderBookmarksActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,

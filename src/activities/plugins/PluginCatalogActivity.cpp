@@ -68,7 +68,7 @@ constexpr size_t MAX_BROWSE_LIST_INDEX_RESPONSE = 16 * 1024;
 constexpr size_t MAX_BROWSE_LISTS = 64;
 constexpr size_t MAX_ITEM_DETAILS_RESPONSE = 24 * 1024;
 constexpr int MAX_PAGE_SIZE = 16;
-constexpr unsigned long PLUGIN_UNINSTALL_HOLD_MS = 1000;
+constexpr unsigned long PLUGIN_UNINSTALL_HOLD_MS = 800;
 
 // JsonListParser has six generic field slots. The compatibility and details
 // passes store other fields in the slots they do not need.

@@ -386,9 +386,9 @@ inline size_t utf8NextBoundary(const char* text, const size_t length, size_t pos
 // activeChanged flag for touch-down highlight repaints.
 class TouchHoldRouter {
  public:
-  uint16_t holdMs = 350;
+  uint16_t holdMs = 280;
   // Keys with this value use the longer threshold (delete's clear-all hold).
-  uint16_t overrideHoldMs = 900;
+  uint16_t overrideHoldMs = 720;
   int16_t overrideValue = QWERTY_KEY_BACKSPACE;
 
   struct Result {

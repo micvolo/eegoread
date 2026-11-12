@@ -123,6 +123,32 @@ int main() {
   feed(Frame{1, 0x03a0, 0x1020}, 1000);
   feed(Frame{0, 0, 0}, 1060);
   assert(input.touchHomeKeyTapEvent);
+  // Every Home action shares the 600 ms threshold; fire once and consume release.
+  static_assert(InputManager::HOME_KEY_LONG_PRESS_MS == freeink::input::HOME_HOLD_MS);
+  reset();
+  input.touchHomeKeyLongEvent = false;
+  feed(Frame{1, 0x03a0, 0x1020}, 2000);
+  feed(Frame{1, 0x03a0, 0x1020}, 2599);
+  assert(!input.wasHomeKeyLongPressed());
+  feed(Frame{1, 0x03a0, 0x1020}, 2600);
+  assert(input.wasHomeKeyLongPressed());
+  input.touchHomeKeyLongEvent = false;
+  feed(Frame{1, 0x03a0, 0x1020}, 2640);
+  assert(!input.wasHomeKeyLongPressed());
+  feed(Frame{0, 0, 0}, 2660);
+  assert(!input.wasHomeKeyTapped());
+
+  // Screen holds fire at 400 ms without waiting for lift-off, also once.
+  reset();
+  feed(Frame{1, 549, 0x1000 | 337}, 3000);
+  for (const unsigned long now : {3399UL, 3400UL, 3450UL}) {
+    fakeNow = now;
+    input.touchReadAt = now + 10;  // exercise the classifier without another I2C poll
+    input.touchLongPressEvent = false;
+    input.serviceTouch();
+    assert(input.touchLongPressEvent == (now == 3400));
+  }
+  feed(Frame{0, 0, 0}, 3500);
   // Stock factory calibration: every table point maps to its own screen pixel,
   // and samples between them interpolate inside their triangle.
   struct Cal {

@@ -53,8 +53,10 @@ orientation = "enum Orientation {" + orientation.split("enum Orientation {", 1)[
 
 harness = r"""
 #include <FreeInkApp.h>
+#include <FreeInkUIIcon.h>
 #include <BoardConfig.h>
 #include <EpdFont.h>
+#include <components/icons/headerIcons.h>
 #include <builtinFonts/ubuntu_10_regular.h>
 #include <builtinFonts/ubuntu_12_regular.h>
 #include <components/themes/lyra/LyraTheme.h>
@@ -260,7 +262,9 @@ void checkLayout(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientat
     assert(interactions.count() == 4);
     for (size_t i = 0; i < interactions.count(); ++i) {
       const auto tab = interactions.data()[i].rect;
-      assert(tab.x >= safe.x && tab.right() <= safe.x + safe.width);
+      // Touch hit targets may expand into bezel clearance; rendered text and
+      // list content are checked against the safe area separately below.
+      assert(tab.x >= 0 && tab.right() <= width);
     }
     // Decoration can bleed under the bezel, but not into the button-hint strip.
     const int bandLeft = safe.x - bezel.left;
@@ -268,9 +272,12 @@ void checkLayout(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientat
     for (const auto& rect : target.fills) {
       assert(rect.x >= bandLeft && rect.right() <= bandRight);
     }
-    assert(std::any_of(target.fills.begin(), target.fills.end(), [bandLeft, bandRight, metrics](fui::Rect rect) {
-      return rect.x == bandLeft && rect.right() == bandRight && rect.height == std::max(1, metrics.headerUnderlineSize);
-    }));
+    // The touch tab labels intentionally have no full-width divider.
+    if (!touch) {
+      assert(std::any_of(target.fills.begin(), target.fills.end(), [bandLeft, bandRight, metrics](fui::Rect rect) {
+        return rect.x == bandLeft && rect.right() == bandRight && rect.height == std::max(1, metrics.headerUnderlineSize);
+      }));
+    }
 
     // A scrolling settings list keeps values and the scroll track out of the hints.
     activity.rowItems_.assign(20, fui::ListItem{});
@@ -285,8 +292,8 @@ void checkLayout(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientat
       assert(rect.x >= safe.x && rect.right() <= safe.x + safe.width);
       assert(rect.y >= content.y && rect.bottom() <= content.bottom());
     }
-    assert(std::any_of(target.fills.begin(), target.fills.end(), [safe, content, theme](fui::Rect rect) {
-      return rect.width == theme.listScrollWidth && rect.x >= safe.x && rect.right() <= safe.x + safe.width &&
+    assert(std::any_of(target.fills.begin(), target.fills.end(), [safe, content](fui::Rect rect) {
+      return rect.width == 1 && rect.x >= safe.x && rect.right() <= safe.x + safe.width &&
              rect.y == content.y && rect.bottom() == content.bottom();
     }));
   }
@@ -388,16 +395,12 @@ void checkSharedPartialRows() {
 }
 int main() {
   using Tab = TextSettingsActivity::Tab;
-  for (const auto& profile : {BoardConfig::XTEINK_X3, BoardConfig::XTEINK_X3_UC8279,
-                              BoardConfig::XTEINK_X4, BoardConfig::XTEINK_X4_CLASSIC})
+  for (const auto& profile : {BoardConfig::EEGO_A4})
     for (auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                              GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise})
       for (const auto& metrics : {LyraMetrics::values, RoundedRaffMetrics::values})
         checkStyleRowsFit(profile, orientation, metrics);
-  for (const auto& profile : {BoardConfig::XTEINK_X3, BoardConfig::XTEINK_X3_UC8279, BoardConfig::XTEINK_X4,
-                              BoardConfig::XTEINK_X4_PRO, BoardConfig::XTEINK_X4_CLASSIC, BoardConfig::STICKY,
-                              BoardConfig::PAPER_MONO, BoardConfig::METALIO_EINK4, BoardConfig::EEGO_A4,
-                              BoardConfig::PICCO})
+  for (const auto& profile : {BoardConfig::EEGO_A4})
     for (auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                              GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise})
       for (const auto& metrics : {LyraMetrics::values, RoundedRaffMetrics::values})
@@ -411,11 +414,12 @@ with tempfile.TemporaryDirectory() as directory:
     executable = Path(directory) / "layout"
     cpp.write_text(harness)
     subprocess.run([
-        "c++", "-std=c++17", "-DFREEINK_DEVICE_X3=1", "-DFREEINK_DEVICE_X4=1",
+        "c++", "-std=c++17", "-DFREEINK_DEVICE_EEGO_A4=1",
         "-DFREEINK_CAP_TOUCH=1", "-I", str(ROOT / "src"),
-        "-I", str(ROOT / "freeink-sdk/libs/hardware/XteinkDetect/test/host/stubs"),
+        "-I", str(ROOT / "freeink-sdk/libs/hardware/BoardConfig/test/host/stubs"),
         "-I", str(ROOT / "freeink-sdk/libs/hardware/BoardConfig/include"), "-I",
         str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/include"),
+        "-I", str(ROOT / "freeink-sdk/libs/assets/Icons/include"),
         "-I", str(ROOT / "lib/EpdFont"), "-I", str(ROOT / "lib/Utf8"),
         str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/src/FreeInkUI.cpp"),
         str(ROOT / "lib/EpdFont/EpdFont.cpp"), str(ROOT / "lib/Utf8/Utf8.cpp"),

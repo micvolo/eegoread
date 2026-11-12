@@ -136,10 +136,10 @@ class KeyboardEntryActivity : public Activity {
 
   freeink::ui::Rect keyboardRect() const;
 
-  static constexpr uint16_t LONG_PRESS_MS = 500;
-  static constexpr uint16_t DEL_LONG_PRESS_MS = 1500;
-  static constexpr uint16_t TOUCH_LONG_PRESS_MS = 350;
-  static constexpr uint16_t TOUCH_DEL_LONG_PRESS_MS = 900;
+  static constexpr uint16_t LONG_PRESS_MS = 400;
+  static constexpr uint16_t DEL_LONG_PRESS_MS = 1200;
+  static constexpr uint16_t TOUCH_LONG_PRESS_MS = 280;
+  static constexpr uint16_t TOUCH_DEL_LONG_PRESS_MS = 720;
 
   // App-specific key id: toggles the URL snippet panel (URL fields only).
   static constexpr int16_t URL_PANEL_KEY = -3;

@@ -77,6 +77,7 @@ harness = r'''
 #include <BidiUtils.h>
 #include <Utf8.h>
 #include <Memory.h>
+#include <InputTiming.h>
 #include "activities/ActivityResult.h"
 #include "components/HeaderBackTapTarget.h"
 #define LOG_ERR(...) ((void)0)
@@ -383,7 +384,9 @@ int main() {
   HalMemory::available = 1024 * 1024;
   dictionary.canRead = {};
   // Short Back restores one entry; long Back waits for release and cancels the entire flow.
-  for (const unsigned long heldMs : {999ul, 1000ul, 2000ul}) {
+  for (const unsigned long heldMs : {ReaderUtils::GO_BACK_OR_HOME_MS - 1,
+                                    ReaderUtils::GO_BACK_OR_HOME_MS,
+                                    2 * ReaderUtils::GO_BACK_OR_HOME_MS}) {
     DictionaryDefinitionActivity backView;
     backView.lookup = std::make_unique<DictionaryDefinitionActivity::LookupState>(dictionary);
     backView.lookup->depth = 1;
@@ -396,7 +399,7 @@ int main() {
     assert(!backView.finished && backView.lookup->depth == 1 && dictionary.reads == readsBeforeBack);
     backView.mappedInput.released = true;
     backView.handleBack();
-    if (heldMs < 1000) {
+    if (heldMs < ReaderUtils::GO_BACK_OR_HOME_MS) {
       assert(!backView.finished && backView.lookup->depth == 0);
     } else {
       assert(backView.finished && backView.result.isCancelled && dictionary.reads == readsBeforeBack);
@@ -434,7 +437,7 @@ int main() {
   DictionaryDefinitionActivity root;
   root.lookup = std::make_unique<DictionaryDefinitionActivity::LookupState>(dictionary);
   root.mappedInput.released = true;
-  root.mappedInput.heldMs = 1000;
+  root.mappedInput.heldMs = ReaderUtils::GO_BACK_OR_HOME_MS;
   root.handleBack();
   assert(root.finished && root.result.isCancelled);
   // Header long-press exits independently of text-selection settings; body long-press still selects.
@@ -563,6 +566,7 @@ with tempfile.TemporaryDirectory() as directory:
     subprocess.run([
         "c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
         "-I", str(ROOT / "src"), "-I", str(ROOT / "lib/Memory"),
+        "-I", str(ROOT / "freeink-sdk/libs/hardware/InputManager/include"),
         "-I", str(ROOT / "lib/MiniBidi"), "-I", str(ROOT / "lib/Utf8"),
         "-I", str(ROOT / "test/minibidi_arabic/stubs"),
         str(path / "navigation.cpp"), str(path / "minibidi.o"),

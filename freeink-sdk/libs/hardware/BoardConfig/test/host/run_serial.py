@@ -16,16 +16,15 @@ with tempfile.TemporaryDirectory(prefix="freeink-serial-test-") as tmp:
     (path / "test.cpp").write_text(
         "#include <SerialTransport.h>\n#include <cassert>\n"
         "unsigned kicks=0; int main() { BoardConfig::serviceSerialTx(); assert(kicks==EXPECTED); }\n")
-    for name, mode, cdc, sticky, soc, simulator, expected in [
-        ("native USB", 1, 1, 0, 1, 0, 1),
-        ("TinyUSB", 0, 1, 0, 1, 0, 0),
-        ("UART", 1, 0, 0, 1, 0, 0),
-        ("Sticky bridge", 1, 1, 1, 1, 0, 0),
-        ("MCU without USB Serial/JTAG", 1, 1, 0, 0, 0, 0),
-        ("simulator", 1, 1, 0, 1, 1, 0),
+    for name, mode, cdc, soc, simulator, expected in [
+        ("native USB", 1, 1, 1, 0, 1),
+        ("TinyUSB", 0, 1, 1, 0, 0),
+        ("UART", 1, 0, 1, 0, 0),
+        ("MCU without USB Serial/JTAG", 1, 1, 0, 0, 0),
+        ("simulator", 1, 1, 1, 1, 0),
     ]:
         flags = [f"-DARDUINO_USB_MODE={mode}", f"-DARDUINO_USB_CDC_ON_BOOT={cdc}",
-                 f"-DFREEINK_DEVICE_STICKY={sticky}", f"-DSOC_USB_SERIAL_JTAG_SUPPORTED={soc}",
+                 f"-DSOC_USB_SERIAL_JTAG_SUPPORTED={soc}",
                  f"-DEXPECTED={expected}"]
         if simulator:
             flags.append("-DSIMULATOR")

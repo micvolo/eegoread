@@ -10,7 +10,6 @@
 #include <Preferences.h>
 #include <SPI.h>
 #include <WiFi.h>
-#include <XteinkDetect.h>
 #include <nvs.h>
 #include <sys/stat.h>
 #include <uzlib.h>
@@ -52,7 +51,6 @@ extern "C" uint32_t uzlib_crc32(const void* data, unsigned int length, uint32_t 
 
 namespace freeink {
 EpdBus::~EpdBus() {}
-bool applyXteinkDisplayController() { return false; }
 }  // namespace freeink
 
 bool BatteryMonitor::loadDesignCapacity() { return false; }

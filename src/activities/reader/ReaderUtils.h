@@ -5,6 +5,7 @@
 #include <HalGPIO.h>
 #include <HalTiltSensor.h>
 #include <Logging.h>
+#include <InputTiming.h>
 
 #include <cctype>
 #include <string_view>
@@ -15,10 +16,10 @@
 
 namespace ReaderUtils {
 
-constexpr unsigned long GO_HOME_MS = 1000;
+constexpr unsigned long GO_HOME_MS = freeink::input::HOME_HOLD_MS;
 constexpr unsigned long GO_BACK_OR_HOME_MS = GO_HOME_MS;
-constexpr unsigned long SKIP_HOLD_MS = 700;
-constexpr unsigned long BOOKMARK_HOLD_MS = 400;
+constexpr unsigned long SKIP_HOLD_MS = 560;
+constexpr unsigned long BOOKMARK_HOLD_MS = 320;
 constexpr unsigned long BOOKMARK_MESSAGE_DURATION_MS = 2500;
 
 inline bool gestureAllowsSwipe(const uint8_t gesture) {

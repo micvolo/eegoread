@@ -10,6 +10,7 @@
 
 #include <Arduino.h>
 #include <BoardConfig.h>
+#include <InputTiming.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
@@ -198,7 +199,7 @@ class InputManager {
   // already fired wasHomeKeyLongPressed(). Cleared each #update().
   bool wasHomeKeyTapped() const;
   // True once when the home key has been held past the long-press threshold
-  // (~700 ms), while still down — a hold shortcut (e.g. open the reader menu).
+  // (HOME_HOLD_MS), while still down — a hold shortcut (e.g. open the reader menu).
   // Cleared each #update().
   bool wasHomeKeyLongPressed() const;
   // Home key currently held (level, not an edge). A motionless hold produces
@@ -474,7 +475,7 @@ class InputManager {
   bool touchHomeKeyLongFired = false;  // latched for the current hold so long
                                        // fires once and suppresses the tap
   unsigned long touchHomeKeyDownAt = 0;
-  static constexpr unsigned long HOME_KEY_LONG_PRESS_MS = 700;
+  static constexpr unsigned long HOME_KEY_LONG_PRESS_MS = freeink::input::HOME_HOLD_MS;
   TouchPoint touchPoint = {false, 0, 0, 0};
   TouchSnapshot touchSnapshot{};
   MultiTouchGestureState multiTouchGestureState = MultiTouchGestureState::Idle;
@@ -518,9 +519,9 @@ class InputManager {
 
   static constexpr int ADC_NO_BUTTON = 3900;
   static constexpr unsigned long DEBOUNCE_DELAY = 5;
-  static constexpr unsigned long CONFIRM_BACK_HOLD_MS = 650;
-  static constexpr unsigned long CONFIRM_POWER_HOLD_MS = 400;
-  static constexpr unsigned long TWO_BUTTON_HOLD_MS = 650;
+  static constexpr unsigned long CONFIRM_BACK_HOLD_MS = 520;
+  static constexpr unsigned long CONFIRM_POWER_HOLD_MS = 320;
+  static constexpr unsigned long TWO_BUTTON_HOLD_MS = 520;
 
   // Touch timing / protocol constants (ported from the Murphy M3 CHSC6x
   // driver).
@@ -533,7 +534,7 @@ class InputManager {
   static constexpr unsigned long TOUCH_MULTI_SWIPE_MAX_MS = 2000;
   static constexpr int TOUCH_MULTI_CONTACT_SEPARATION_SLOP_PX = 45;
   static constexpr int64_t TOUCH_CONTACT_ASSIGNMENT_AMBIGUITY_PX_SQ = 64;
-  static constexpr unsigned long TOUCH_LONG_PRESS_MS = 500;  // shorter than HOME_KEY_LONG_PRESS_MS: a screen hold has
+  static constexpr unsigned long TOUCH_LONG_PRESS_MS = 400;  // shorter than HOME_KEY_LONG_PRESS_MS: a screen hold has
                                                              // no button travel to absorb
   static constexpr uint8_t TOUCH_READ_COMMAND = 0x00;
   static constexpr uint8_t TOUCH_FRAME_SIZE = 16;

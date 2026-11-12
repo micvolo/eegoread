@@ -25,7 +25,7 @@ constexpr StrId MAP_LABELS[] = {StrId::STR_NEXT_PAGE,       StrId::STR_PREV_PAGE
                                 StrId::STR_READER_MENU,     StrId::STR_SAVE_CLIPPING};
 static_assert(std::size(MAP_ACTIONS) == std::size(MAP_LABELS));
 constexpr uint32_t SCAN_MS = 15000;
-constexpr unsigned long CLEAR_HOLD_MS = 700;
+constexpr unsigned long CLEAR_HOLD_MS = 560;
 }  // namespace
 
 void BleSettingsActivity::onEnter() {

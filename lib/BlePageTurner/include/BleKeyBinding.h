@@ -21,7 +21,7 @@ namespace bleturner {
 inline constexpr uint32_t kWaitMs = 15000;
 // Held this long or more is a "hold". A host whose own buttons skip chapters on a
 // hold should use the same number and pin it with a static_assert.
-inline constexpr uint32_t kHoldMs = 700;
+inline constexpr uint32_t kHoldMs = 560;
 
 // Stored by value in settings.json (bits 28-31 of a slot): new actions go last, and the
 // numbers never change (a test pins them). The four moves are the remote's own;

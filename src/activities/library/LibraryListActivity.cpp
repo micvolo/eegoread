@@ -38,7 +38,7 @@ int bottomCornerClearance() {
   return board.bottomCornerRadius != 0 ? board.bottomCornerRadius : board.cornerRadius;
 }
 
-constexpr unsigned long LONG_PRESS_MS = 1000;
+constexpr unsigned long LONG_PRESS_MS = 800;
 
 constexpr int RECENT_TAB = 0;
 constexpr int TITLE_TAB = 1;

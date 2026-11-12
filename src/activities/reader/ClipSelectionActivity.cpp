@@ -28,7 +28,7 @@ using Input = WordSelectionInput;
 namespace {
 
 constexpr int TOUCH_DRAG_MOVEMENT_PX = 4;
-constexpr unsigned long TOUCH_PAGE_ADVANCE_HOLD_MS = 1000;
+constexpr unsigned long TOUCH_PAGE_ADVANCE_HOLD_MS = 800;
 constexpr int TOUCH_PAGE_END_DWELL_SLOP_PX = 8;
 constexpr ClippingResult::Action SELECTION_ACTIONS[] = {ClippingResult::Action::Lookup, ClippingResult::Action::Clip,
                                                         ClippingResult::Action::Bookmark};

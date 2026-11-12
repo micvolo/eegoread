@@ -4,7 +4,6 @@
 #include <initializer_list>  // BoardConfig.h range-for over the latch pins
 #include <BoardConfig.h>
 #include <I2cBusLock.h>
-#include <M5Pm1.h>
 #include <esp_idf_version.h>
 #if ESP_IDF_VERSION_MAJOR < 5
 #include <esp_adc_cal.h>
@@ -646,17 +645,6 @@ uint16_t adcPercentFromMillivolts(uint16_t millivolts) {
 }
 }  // namespace
 
-namespace {
-constexpr uint8_t M5PM1_REG_PWR_SRC = 0x04;
-constexpr uint8_t M5PM1_REG_VREF_L = 0x20;
-constexpr uint8_t M5PM1_PWR_SRC_5VIN = 1u << 0;
-constexpr uint8_t M5PM1_PWR_SRC_5VINOUT = 1u << 1;
-
-uint16_t readLe16(const uint8_t* bytes) {
-  return static_cast<uint16_t>(bytes[0]) | (static_cast<uint16_t>(bytes[1]) << 8);
-}
-}  // namespace
-
 BatteryMonitor::BatteryMonitor()
     : BatteryMonitor(BoardConfig::ACTIVE.batteryAdc, BoardConfig::ACTIVE.batteryDividerMultiplier,
                      BoardConfig::ACTIVE.batteryChargeStatus) {}
@@ -956,46 +944,8 @@ bool BatteryMonitor::isExternalPowerPresent(bool* known) const {
 }
 
 bool BatteryMonitor::readM5Pm1Status(Status& status) const {
-  status.supported = true;
-  if (!hasM5Pm1Backend()) return false;
-
-  freeink::m5pm1::beginBus();
-
-  // VREF/VBAT/VIN/5VOUT are four complete 16-bit little-endian millivolt
-  // registers (0x20..0x27). Only ADC_RES at 0x28 is 12-bit. Read the whole
-  // block atomically so paired bytes and the three rails share one sample.
-  uint8_t rails[8] = {};
-  const bool railsKnown = freeink::m5pm1::readBytes(M5PM1_REG_VREF_L, rails, sizeof(rails));
-  if (railsKnown) {
-    const uint16_t batMv = readLe16(rails + 2);
-    const uint16_t vinMv = readLe16(rails + 4);
-    const uint16_t vinOutMv = readLe16(rails + 6);
-    status.millivoltsKnown = true;
-    status.millivolts = batMv;
-    status.percentageKnown = true;
-    status.percentage = percentageFromMillivolts(batMv);
-    status.pm1VinMv = vinMv;
-    status.pm1VinOutMv = vinOutMv;
-  }
-
-  uint8_t powerSource = 0;
-  const bool pwrSrcKnown = freeink::m5pm1::readReg(M5PM1_REG_PWR_SRC, &powerSource);
-  if (pwrSrcKnown) {
-    const uint8_t sources = powerSource & 0x07;
-    status.pm1PowerSource = sources;
-    status.externalPowerKnown = true;
-    // PM1 manual: PWR_SRC is a bitmap, not the enum used by older M5PM1
-    // wrappers. Multiple bits may be set at once (the connected Paper Mono
-    // reports 0x05 = BAT | 5VIN). Unlike the ADC rail samples, these validity
-    // bits drop when the cable is removed, so they are the authoritative
-    // source for the charging badge.
-    status.externalPower = (sources & (M5PM1_PWR_SRC_5VIN | M5PM1_PWR_SRC_5VINOUT)) != 0;
-  }
-
-  // Product semantics for Paper Mono: external supply present means charging.
-  status.chargingKnown = status.externalPowerKnown;
-  status.charging = status.externalPower;
-  return status.percentageKnown || status.millivoltsKnown || status.externalPowerKnown;
+  (void)status;
+  return false;  // Retained shared API; EEGO A4 uses CW2015 or ADC.
 }
 
 // Standard 1S Li-ion / LiPo (4.20 V) rest-voltage discharge curve, one entry per
