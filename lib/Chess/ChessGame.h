@@ -20,6 +20,8 @@ class ChessGame {
   void start(Mode mode, uint8_t level);
   // Plays a legal move; returns false and changes nothing otherwise.
   bool play(chess::Move move);
+  bool canUndo(uint8_t plies = 1) const { return plies != 0 && undoCount_ >= plies; }
+  bool undo();
   Status status() const;
   bool over() const { return status() != Status::Playing; }
   bool inCheck() const { return position_.inCheck(position_.side); }
@@ -36,6 +38,16 @@ class ChessGame {
   bool decode(const std::array<uint8_t, SAVE_BYTES>& record);
 
  private:
+  struct UndoStep {
+    chess::Position position;
+    uint64_t previousHistoryHash;
+    chess::Move lastMove;
+    uint8_t historyCount;
+    uint8_t historyIndex;
+  };
+  // Two plies let single-player Undo return to the human's previous turn.
+  std::array<UndoStep, 2> undoSteps_{};
+  uint8_t undoCount_ = 0;
   chess::Position position_{};
   std::array<uint64_t, HISTORY> history_{};
   uint8_t historyCount_ = 0;

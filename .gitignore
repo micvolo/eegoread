@@ -15,6 +15,7 @@ build
 **/__pycache__/
 /compile_commands.json
 /.cache
+/.local/
 .history/
 /.venv
 /.venv-*/

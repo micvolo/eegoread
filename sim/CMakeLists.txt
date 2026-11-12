@@ -17,10 +17,26 @@ set(SDK ${ROOT}/freeink-sdk/libs)
 set(LIBDEPS ${ROOT}/.pio/libdeps/eego_a4)
 set(SIM ${CMAKE_CURRENT_SOURCE_DIR})
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+file(GLOB I18N_YAML CONFIGURE_DEPENDS ${ROOT}/lib/I18n/translations/*.yaml)
+file(GLOB_RECURSE I18N_INPUTS CONFIGURE_DEPENDS
+  ${ROOT}/src/*.h ${ROOT}/src/*.cpp ${ROOT}/lib/*.h ${ROOT}/lib/*.cpp)
+list(FILTER I18N_INPUTS EXCLUDE REGEX "/lib/I18n/I18n(Keys|Strings)\\.(h|cpp)$")
+set(I18N_GENERATED ${ROOT}/lib/I18n/I18nKeys.h ${ROOT}/lib/I18n/I18nStrings.h
+                   ${ROOT}/lib/I18n/I18nStrings.cpp)
+add_custom_command(OUTPUT ${I18N_GENERATED}
+  COMMAND ${Python3_EXECUTABLE} ${ROOT}/scripts/gen_i18n.py --strip-unused --builtin-langs all
+  WORKING_DIRECTORY ${ROOT}
+  DEPENDS ${ROOT}/scripts/gen_i18n.py ${I18N_YAML} ${I18N_INPUTS}
+  COMMENT "Generate current firmware translations")
+add_custom_target(sim-i18n DEPENDS ${I18N_GENERATED})
+
 # ---- sources ---------------------------------------------------------------
 file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS ${ROOT}/src/*.cpp)
 
 file(GLOB_RECURSE LIB_SOURCES CONFIGURE_DEPENDS ${ROOT}/lib/*.cpp ${ROOT}/lib/*.c)
+list(APPEND LIB_SOURCES ${ROOT}/lib/I18n/I18nStrings.cpp)
+list(REMOVE_DUPLICATES LIB_SOURCES)
 list(FILTER LIB_SOURCES EXCLUDE REGEX "/lib/hal/")
 list(FILTER LIB_SOURCES EXCLUDE REGEX "/test/")
 list(FILTER LIB_SOURCES EXCLUDE REGEX "/scripts/")
@@ -71,6 +87,7 @@ list(APPEND SIM_SOURCES ${ROOT}/lib/hal/HalMemory.cpp)
 
 add_executable(crosspoint-sim
   ${APP_SOURCES} ${LIB_SOURCES} ${SDK_SOURCES} ${THIRD_PARTY_SOURCES} ${SIM_SOURCES})
+add_dependencies(crosspoint-sim sim-i18n)
 
 # ---- include paths -----------------------------------------------------------
 # Simulator stubs first so they shadow Arduino/ESP-IDF headers.

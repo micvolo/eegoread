@@ -202,6 +202,97 @@ void testRepetitionEnPassant() {
   CHECK(loaded.status() == ChessGame::Status::Playing);
 }
 
+void testUndo() {
+  ChessGame game;
+  game.start(ChessGame::Mode::TwoPlayers, 0);
+  CHECK(!game.canUndo());
+  CHECK(!game.undo());
+  std::array<uint8_t, ChessGame::SAVE_BYTES> before{};
+  std::array<uint8_t, ChessGame::SAVE_BYTES> after{};
+  const auto roundTrip = [&](Move next) {
+    game.encode(before);
+    CHECK(game.play(next));
+    CHECK(game.canUndo());
+    CHECK(game.undo());
+    game.encode(after);
+    CHECK(before == after);  // board, counters, castling, last move and repetition
+  };
+  roundTrip(move("e2", "e4"));
+  CHECK(!game.canUndo());
+  CHECK(game.play(move("e2", "e4")));
+  CHECK(game.play(move("d7", "d5")));
+  roundTrip(move("e4", "d5"));
+  CHECK(game.undo());
+  CHECK(!game.canUndo());
+  CHECK(game.position().board[28] == makePiece(White, Pawn));
+
+  // One-player callers undo both plies to return to the human's turn.
+  game.start(ChessGame::Mode::OnePlayer, 2);
+  game.encode(before);
+  CHECK(game.play(move("e2", "e4")));
+  CHECK(game.play(move("e7", "e5")));
+  CHECK(!game.play(move("a1", "a8")));  // rejected moves do not consume Undo
+  CHECK(game.undo());
+  CHECK(game.position().side == Black);
+  CHECK(game.undo());
+  CHECK(game.position().side == White);
+  game.encode(after);
+  CHECK(before == after);
+
+  // The bounded history retains the last two plies only.
+  CHECK(game.play(move("e2", "e4")));
+  game.encode(before);
+  CHECK(game.play(move("e7", "e5")));
+  CHECK(game.play(move("g1", "f3")));
+  CHECK(game.undo());
+  CHECK(game.undo());
+  CHECK(!game.undo());
+  game.encode(after);
+  CHECK(before == after);
+
+  game.start(ChessGame::Mode::TwoPlayers, 0);
+  for (Move next : {move("e2", "e4"), move("a7", "a6"), move("e4", "e5"), move("d7", "d5")}) CHECK(game.play(next));
+  roundTrip(move("e5", "d6"));  // en passant restores the captured pawn
+
+  game.start(ChessGame::Mode::TwoPlayers, 0);
+  for (Move next :
+       {move("e2", "e4"), move("e7", "e5"), move("g1", "f3"), move("b8", "c6"), move("f1", "c4"), move("g8", "f6")})
+    CHECK(game.play(next));
+  roundTrip(move("e1", "g1"));
+
+  game.start(ChessGame::Mode::TwoPlayers, 0);
+  for (Move next : {move("a2", "a4"), move("h7", "h5"), move("a4", "a5"), move("h5", "h4"), move("a5", "a6"),
+                    move("h4", "h3"), move("a6", "b7"), move("h3", "g2")})
+    CHECK(game.play(next));
+  roundTrip(move("b7", "a8", Queen));
+
+  game.start(ChessGame::Mode::TwoPlayers, 0);
+  for (Move next : {move("f2", "f3"), move("e7", "e5"), move("g2", "g4")}) CHECK(game.play(next));
+  roundTrip(move("d8", "h4"));  // Undo remains available after checkmate
+  CHECK(game.status() == ChessGame::Status::Playing);
+
+  for (int i = 0; i < 2; ++i) {
+    game.start(ChessGame::Mode::TwoPlayers, 0);
+    CHECK(game.play(move("e2", "e4")));
+    if (i) CHECK(game.undo());
+    game.encode(before);
+    ChessGame loaded;
+    CHECK(loaded.decode(before));
+    CHECK(!loaded.canUndo());
+    loaded.encode(after);
+    CHECK(before == after);
+  }
+  CHECK(sizeof(ChessGame) < 1200);
+  game.start(ChessGame::Mode::OnePlayer, 0);
+  CHECK(game.play(move("e2", "e4")));
+  game.encode(before);
+  ChessGame resumed;
+  CHECK(resumed.decode(before));
+  CHECK(resumed.play(move("e7", "e5")));
+  CHECK(resumed.canUndo());
+  CHECK(!resumed.canUndo(2));  // no human checkpoint was loaded from disk
+}
+
 void testEngine() {
   auto engine = std::make_unique<ChessEngine>();
   // Mate in one: Qh5xf7#.
@@ -232,6 +323,7 @@ int main() {
   testSpecialMoves();
   testSave();
   testRepetitionEnPassant();
+  testUndo();
   testEngine();
   std::printf("%s\n", failures ? "FAILED" : "PASS");
   return failures ? EXIT_FAILURE : EXIT_SUCCESS;

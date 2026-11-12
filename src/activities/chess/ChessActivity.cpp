@@ -47,18 +47,18 @@ void ChessActivity::onEnter() {
   app.setScreen(&ChessActivity::screenTrampoline, this);
   if (!loadGame()) {
     game.start(ChessGame::Mode::OnePlayer, 1);
-    dirty = true;
+    markDirty();
   }
   requestUpdate();
 }
 
 void ChessActivity::onExit() {
   closeRouting();
-  saveGame();
+  saveGame(true);
   Activity::onExit();
 }
 
-void ChessActivity::prepareForSleep() { saveGame(); }
+void ChessActivity::prepareForSleep() { saveGame(true); }
 
 bool ChessActivity::loadGame() {
   HalFile file;
@@ -71,8 +71,9 @@ bool ChessActivity::loadGame() {
   return false;
 }
 
-void ChessActivity::saveGame() {
-  if (!dirty) return;
+void ChessActivity::saveGame(const bool force) {
+  if (!dirty || (!force && !savePending)) return;
+  savePending = false;
   game.encode(record);
   bool ok = Storage.ensureDirectoryExists("/.crosspoint");
   HalFile file;
@@ -136,13 +137,13 @@ void ChessActivity::onPromptChoice(const Prompt kind, const int choice) {
       } else {
         game.start(ChessGame::Mode::TwoPlayers, game.level());
         selected = cursor = -1;
-        dirty = true;
+        markDirty();
       }
       break;
     case Prompt::Level:
       game.start(ChessGame::Mode::OnePlayer, static_cast<uint8_t>(choice));
       selected = cursor = -1;
-      dirty = true;
+      markDirty();
       break;
     case Prompt::Promotion:
       if (selected >= 0 && promotionTo >= 0) playMove(makeMove(selected, promotionTo, PROMOTIONS[choice]));
@@ -155,8 +156,19 @@ void ChessActivity::onPromptChoice(const Prompt kind, const int choice) {
 void ChessActivity::playMove(const Move move) {
   if (!game.play(move)) return;
   selected = cursor = promotionTo = -1;
-  dirty = true;
-  saveGame();
+  markDirty();
+}
+
+uint8_t ChessActivity::undoPlies() const {
+  return game.mode() == ChessGame::Mode::OnePlayer && game.position().side == chess::White ? 2 : 1;
+}
+
+void ChessActivity::undoMove() {
+  const uint8_t plies = undoPlies();
+  if (!game.canUndo(plies)) return;
+  for (uint8_t i = 0; i < plies; ++i) game.undo();
+  selected = cursor = promotionTo = -1;
+  markDirty();
 }
 
 void ChessActivity::tryMove(const int to) {
@@ -247,8 +259,11 @@ void ChessActivity::runEngine() {
 
 void ChessActivity::loop() {
   if (popup && popup->isActive()) {
-    RenderLock lock;
-    popup->handleInput(mappedInput, [this] { requestUpdate(); });
+    {
+      RenderLock lock;
+      popup->handleInput(mappedInput, [this] { requestUpdate(); });
+    }
+    saveGame();
     return;
   }
   if (nextPrompt != Prompt::None) {
@@ -260,9 +275,11 @@ void ChessActivity::loop() {
   }
   if (game.engineToMove()) {
     runEngine();
+    saveGame();
     return;
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    RenderLock lock;
     if (selected >= 0) {
       selected = cursor = -1;
       requestUpdate();
@@ -273,7 +290,13 @@ void ChessActivity::loop() {
   }
   bool changed = false;
   bool newGame = false;
-  {
+  int touchX, touchY;
+  const bool hasInput = mappedInput.wasScreenTouchDown(touchX, touchY) || mappedInput.wasScreenTouchReleased() ||
+                        mappedInput.wasReleased(MappedInputManager::Button::NavNext) ||
+                        mappedInput.wasReleased(MappedInputManager::Button::NavPrevious) ||
+                        mappedInput.wasReleased(MappedInputManager::Button::Confirm);
+  // Poll input while the panel refreshes; an idle pass must not wait for rendering.
+  if (hasInput) {
     RenderLock lock;
     if (!routingReady()) return;
     const auto touch = routeTouch(mappedInput);
@@ -281,6 +304,9 @@ void ChessActivity::loop() {
     if (touch) {
       if (touch.event.action == New) {
         newGame = true;
+      } else if (touch.event.action == Undo) {
+        undoMove();
+        changed = true;
       } else if (touch.event.action == Board) {
         tapSquare(squareAt(touch.snap.touchX, touch.snap.touchY));
         changed = true;
@@ -302,6 +328,7 @@ void ChessActivity::loop() {
     return;
   }
   if (changed) requestUpdate();
+  saveGame();
 }
 
 void ChessActivity::render(RenderLock&&) {
@@ -433,6 +460,14 @@ void ChessActivity::buildScreen(UiScreen& screen) {
                           band.height};
   screen.target().text(newRect, tr(STR_CHESS_NEW), newStyle);
   screen.frame().hit(newRect, New, 0, fui::InputTouch);
+  if (game.canUndo(undoPlies()) && !thinking.load()) {
+    const int undoWidth =
+        std::max(88, screen.target().measureText(newStyle.font, tr(STR_CHESS_UNDO), newStyle).width + 16);
+    const fui::Rect undoRect{static_cast<int16_t>(newRect.x - gap - undoWidth), newRect.y,
+                             static_cast<int16_t>(undoWidth), newRect.height};
+    screen.target().text(undoRect, tr(STR_CHESS_UNDO), newStyle);
+    screen.frame().hit(undoRect, Undo, 0, fui::InputTouch);
+  }
 
   // The board takes all the width it can (its 2 px frame sits outside the
   // squares) and starts at the body top, where Sudoku puts its grid. The

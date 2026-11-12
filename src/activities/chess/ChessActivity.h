@@ -23,7 +23,7 @@ class ChessActivity final : public Activity, private UiAppHost {
   bool acceptsRemoteInput() const override { return routingReady(); }
 
  private:
-  enum Action : freeink::ui::ActionId { Board = 1, New };
+  enum Action : freeink::ui::ActionId { Board = 1, New, Undo };
   enum class Prompt : uint8_t { None, Mode, Level, Promotion };
 
   ChessGame game;
@@ -37,6 +37,7 @@ class ChessActivity final : public Activity, private UiAppHost {
   int8_t promotionTo = -1;
   unsigned paints = 0;
   bool dirty = false;
+  bool savePending = false;
   std::atomic<bool> thinking{false};
   std::atomic<bool> saveFailed{false};
 
@@ -52,11 +53,14 @@ class ChessActivity final : public Activity, private UiAppHost {
   void confirmCursor();
   void tryMove(int to);
   void playMove(chess::Move move);
+  uint8_t undoPlies() const;
+  void undoMove();
   void runEngine();
   void openPrompt(Prompt kind);
   void onPromptChoice(Prompt kind, int choice);
   bool loadGame();
-  void saveGame();
+  void markDirty() { dirty = savePending = true; }
+  void saveGame(bool force = false);
 };
 
 static_assert(sizeof(ChessActivity) < 8192, "Chess activity must stay below 8 KiB");

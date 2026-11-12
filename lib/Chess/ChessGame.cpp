@@ -47,14 +47,35 @@ void ChessGame::start(const Mode mode, const uint8_t level) {
   lastMove_ = NO_MOVE;
   history_[0] = position_.hash();
   historyCount_ = 1;
+  undoCount_ = 0;
 }
 
 bool ChessGame::play(const Move move) {
   if (over() || !position_.isLegal(move)) return false;
+  if (undoCount_ == undoSteps_.size()) {
+    undoSteps_[0] = undoSteps_[1];
+    --undoCount_;
+  }
+  auto& step = undoSteps_[undoCount_++];
+  step.position = position_;
+  step.lastMove = lastMove_;
+  step.historyCount = historyCount_;
   position_.make(move);
   lastMove_ = move;
   if (position_.halfmove == 0) historyCount_ = 0;
+  step.historyIndex = historyCount_;
+  if (historyCount_ < HISTORY) step.previousHistoryHash = history_[historyCount_];
   if (historyCount_ < HISTORY) history_[historyCount_++] = position_.hash();
+  return true;
+}
+
+bool ChessGame::undo() {
+  if (!canUndo()) return false;
+  const auto& step = undoSteps_[--undoCount_];
+  position_ = step.position;
+  lastMove_ = step.lastMove;
+  historyCount_ = step.historyCount;
+  if (step.historyIndex < HISTORY) history_[step.historyIndex] = step.previousHistoryHash;
   return true;
 }
 
@@ -97,6 +118,7 @@ void ChessGame::encode(std::array<uint8_t, SAVE_BYTES>& record) const {
 }
 
 bool ChessGame::decode(const std::array<uint8_t, SAVE_BYTES>& record) {
+  undoCount_ = 0;
   size_t at = 0;
   const auto get = [&](int bytes) {
     uint32_t value = 0;

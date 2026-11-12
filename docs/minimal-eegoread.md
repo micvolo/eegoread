@@ -10,7 +10,7 @@ Antialiasing stays enabled. Full cleanup occurs every fifteen pages, so most pag
 
 Bluetooth and plugins are disabled at boot and Wi-Fi starts off. Network libraries are still linked; no power or speed improvement has been measured. Settings can be edited in /.crosspoint/settings.json over USB, followed by a reboot. Firmware-enforced input, refresh, radio and menu choices override that file. Double-tap Home is ignored.
 
-Preserve the original full-flash and SD backups outside this repository. Original firmware recovery is documented in the parent workspace's backups/RESTORE.txt.
+The checkout is the eegoread workspace root. Personal art and fonts live in assets/. A single original-device full-flash dump and recovery instructions remain locally in ignored .local/recovery/. Old workspace snapshots and firmware output copies have been removed. Never upload the private dump.
 
 Hardware checks: Home with/without recent books, cover/title and tap to resume, Library and leading-dash selection, short Power confirmation versus held Power sleep, page-side taps and horizontal swipes, readable top/bottom margins and aligned footnotes, fifteen-page cleanup, tooth sleep/wake, and USB entry from Home followed by transfer/eject/restart. Hardware appearance remains pending human verification.
 

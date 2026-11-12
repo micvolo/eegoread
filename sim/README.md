@@ -24,6 +24,8 @@ sim/run.sh --no-open --port 8766 --sd /path/to/sd-copy
 
 Needs CMake, Ninja, Xcode command line tools, and the PlatformIO libraries in
 `.pio/libdeps/eego_a4` (run one `pio run -e eego_a4` first if that folder is missing).
+Python 3 generates current translations as part of the simulator build, so
+new firmware labels do not require a firmware rebuild before previewing them.
 
 Put books in `sim/sdcard/BOOKS/`, fonts in `sim/sdcard/fonts/<Family>/`, and the
 sleep image at `sim/sdcard/sleep.bmp`.

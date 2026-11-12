@@ -47,6 +47,7 @@ screenshots and logs, see [sim/README.md](sim/README.md).
 | `sim/` | Host hardware adapters and local web controls |
 | `test/` | Host regression checks |
 | `scripts/` | Build patches and asset tools |
+| `assets/` | Personal sleep artwork and Literata fonts with their license |
 
 [Interface rules](docs/brand-manual.md), [personal behavior](docs/minimal-eegoread.md)
 and the [hardware map](freeink-sdk/docs/eego-a4-support.md) document this device.
@@ -58,7 +59,12 @@ built and maintained here. Existing features and storage paths are preserved.
 This repository is private for now. FreeInk sources are tracked here directly;
 there is no separate SDK repository dependency. Lucide is the only Git submodule.
 Build output, virtual environments, simulator books, settings and credentials
-stay local. Original firmware dumps and device backups belong outside the repo.
+stay local. Original firmware dumps and device backups stay outside version control.
+The checkout is the `eegoread/` folder itself. Obsolete snapshots and firmware
+outputs have been removed. A single original-device recovery dump is kept in
+ignored `.local/recovery/`; current diagnostic logs go in `.local/logs/`.
+PlatformIO uses its normal incremental build directory without a duplicate
+SCons artifact cache.
 
 Derived from CrossPoint Reader and FreeInk. Preserve their copyright notices,
 the root [MIT license](LICENSE), and dependency licenses including

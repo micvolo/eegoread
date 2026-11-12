@@ -28,6 +28,21 @@ Input: tap one of your pieces, then a marked square. Up/Down cycle through
 movable pieces, or through the chosen piece's destinations; Power confirms.
 Back drops the chosen piece, otherwise returns to Home.
 
+Undo appears beside New when a move can be taken back. In two-player mode it
+undoes one move; in single-player mode it takes back the device reply and the
+human move, returning to the human's previous turn. It also works after a game
+ends; a game-ending human move is undone alone because there was no device
+reply. The last two plies are kept in RAM (under 200 bytes); reopening the app
+or starting a new game clears Undo. The save-file size remains unchanged.
+
+Idle input polling does not wait for the render lock while the e-ink panel
+refreshes. Game state changes stay under that lock, and normal move saves run
+after releasing it. An intermittent physical-device freeze still requires a
+serial trace to confirm its cause; host checks alone cannot prove it resolved.
+If a save fails, the warning remains visible and the unsaved state stays in
+RAM. A new move, Undo or New retries once; leaving the app or sleeping also
+retries. Idle polling never repeatedly writes to a failing card.
+
 The game saves to `/.crosspoint/chess.bin` after every move through a
 temporary file, with a checksum; an invalid save starts a new game.
 
