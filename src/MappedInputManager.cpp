@@ -22,14 +22,9 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   HalHaptics::feedback(SETTINGS.vibration != EegoreadSettings::VIBRATION_OFF, pagePressed, SETTINGS.hapticIntensity);
   homeAction = HomeButtonAction::Ignore;
   if (gpio.hasHomeKey()) {
-    homeAction = homeButtonInput.update(millis(), gpio.wasHomeKeyTapped(), gpio.wasHomeKeyLongPressed(),
-                                        wasSwipe() != SwipeDir::None, gpio.wasHomeKeyPressed(),
-                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),
-                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonDoubleTapAction),
-                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonLongPressAction));
-    if (gpio.wasHomeKeyLongPressed() && homeAction != HomeButtonAction::Ignore) {
-      HalHaptics::longPress(SETTINGS.vibration != EegoreadSettings::VIBRATION_OFF, SETTINGS.hapticIntensity);
-    } else if (homeAction != HomeButtonAction::Ignore) {
+    // Home has one meaning, with no double-tap delay or long-press action.
+    if (gpio.wasHomeKeyTapped()) {
+      homeAction = HomeButtonAction::Home;  // Home key always goes to the home page
       HalHaptics::feedback(SETTINGS.vibration != EegoreadSettings::VIBRATION_OFF, true, SETTINGS.hapticIntensity);
     }
   }
@@ -105,6 +100,13 @@ MappedInputManager::Button MappedInputManager::mapScreenDirection(const Button b
 }
 
 bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint8_t) const) const {
+  // Interfaces are touch-only. Page controls are separate from UI focus;
+  // only Sudoku opts into number stepping with the navigation buttons.
+  if (button != Button::Power && button != Button::PageBack && button != Button::PageForward &&
+      !(numberButtons && (button == Button::NavNext || button == Button::NavPrevious ||
+                          button == Button::Up || button == Button::Down ||
+                          button == Button::Left || button == Button::Right)) &&
+      !(readerButtons && (button == Button::Left || button == Button::Right))) return false;
   const auto sideLayout = SETTINGS.sideButtonLayout;
 
   switch (button) {
@@ -384,30 +386,16 @@ bool MappedInputManager::injectRemoteClick(const RemoteButton button) {
 }
 
 bool MappedInputManager::wasPressed(const Button button) const {
-  if (button == Button::Confirm && remoteInput.button == RemoteButton::Confirm) return true;
-  if (button == Button::Back && remoteInput.button == RemoteButton::Back) return true;
-  if ((button == Button::NavNext || button == Button::Right) && remoteInput.button == RemoteButton::Next) return true;
-  if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
-    return true;
-  if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
   if (button == Button::Back && (homeAction == HomeButtonAction::Back || wasBackGesture())) return true;
-#if FREEINK_CAP_TOUCH
-  if (button == Button::Confirm && wasPowerConfirmClick()) return true;
-#endif
+  if (button == Button::NavNext && numberButtons && remoteInput.button == RemoteButton::Next) return true;
+  if (button == Button::NavPrevious && numberButtons && remoteInput.button == RemoteButton::Previous) return true;
   return mapButton(button, &HalGPIO::wasPressed);
 }
 
 bool MappedInputManager::wasReleased(const Button button) const {
-  if (button == Button::Confirm && remoteInput.button == RemoteButton::Confirm) return true;
-  if (button == Button::Back && remoteInput.button == RemoteButton::Back) return true;
-  if ((button == Button::NavNext || button == Button::Right) && remoteInput.button == RemoteButton::Next) return true;
-  if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
-    return true;
-  if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
   if (button == Button::Back && (homeAction == HomeButtonAction::Back || wasBackGesture())) return true;
-#if FREEINK_CAP_TOUCH
-  if (button == Button::Confirm && wasPowerConfirmClick()) return true;
-#endif
+  if (button == Button::NavNext && numberButtons && remoteInput.button == RemoteButton::Next) return true;
+  if (button == Button::NavPrevious && numberButtons && remoteInput.button == RemoteButton::Previous) return true;
   return mapButton(button, &HalGPIO::wasReleased);
 }
 

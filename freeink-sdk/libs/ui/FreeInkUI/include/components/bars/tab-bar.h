@@ -111,7 +111,6 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
   const auto measureContent = [&](const TabItem& tab) {
     TabContentMetrics metrics{};
     auto labelStyle = props.text;
-    if (props.textSelection && tab.selected) labelStyle.bold = true;
     metrics.labelWidth = tab.label && tab.label[0] != '\0'
                              ? frame.target().measureText(labelStyle.font, tab.label, labelStyle).width
                              : 0;
@@ -235,7 +234,6 @@ void tabBar(Frame<MaxInteractions>& frame, Rect rect, const TabBarProps& props) 
     if (hasLabel || metrics.indicatorWidth > 0) {
       TextStyle label = textStyleWithForeground(props.text, style.foreground);
       label.align = TextAlign::Center;
-      if (props.textSelection && tab.selected) label.bold = true;
       Rect labelRect = content;
       if (props.textSelection && labelRect.width > 44) {
         labelRect.x += 20;

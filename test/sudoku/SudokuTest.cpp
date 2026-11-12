@@ -169,7 +169,7 @@ int main() {
   seal(malformed);
   CHECK(!restored.decode(malformed));
   malformed = record;
-  malformed[251] = 2;
+  malformed[251] = 8;
   seal(malformed);
   CHECK(!restored.decode(malformed));
   malformed = record;
@@ -226,6 +226,47 @@ int main() {
   CHECK(wrapped.consider(0, 0) && wrapped.target() == 1);
   CHECK(!wrapped.consider(1, 0xffffffffu));
   CHECK(!wrapped.consider(2, 1));
+  // Every difficulty has unique solutions and survives save/load with notes.
+  for (int level = 0; level < 4; ++level) {
+    for (uint32_t seed = 0; seed < 16; ++seed) {
+      game.generate(seed, static_cast<SudokuGame::Difficulty>(level));
+      Solver solver;
+      for (int i = 0; i < 81; ++i) solver.board[i] = game.given(i);
+      CHECK(singlesSolve(solver.board) == (level < 2));
+      solver.search();
+      CHECK(solver.solutions == 1);
+      game.toggleNotes();
+      CHECK(game.enter(3));
+      game.encode(record, 42);
+      CHECK(restored.decode(record, &revision));
+      CHECK(revision == 42 && restored.difficulty() == game.difficulty());
+      restored.encode(second, 42);
+      CHECK(record == second);
+      for (int i = 0; i < 81; ++i) {
+        restored.select(i);
+        if (!restored.given(i)) {
+          if (restored.notesMode()) restored.toggleNotes();
+          CHECK(restored.enter(solver.solution[i]));
+        }
+      }
+      CHECK(restored.complete());
+    }
+  }
+  // Version 1 has no difficulty bits and retains its original expert grid.
+  game.generate(123);
+  game.toggleNotes();
+  CHECK(game.enter(3));
+  game.encode(record, 27);
+  record[2] = 1;
+  record[251] = 1;
+  seal(record);
+  CHECK(restored.decode(record, &revision));
+  CHECK(restored.difficulty() == SudokuGame::Difficulty::Expert && restored.notesMode() && revision == 27);
+  for (int i = 0; i < 81; ++i) {
+    CHECK(restored.given(i) == game.given(i));
+    CHECK(restored.value(i) == game.value(i));
+    CHECK(restored.notes(i) == game.notes(i));
+  }
   std::printf("Sudoku: %u checks passed; game state %zu bytes; 48 unique expert variants verified\n", checks,
               sizeof(SudokuGame));
 }

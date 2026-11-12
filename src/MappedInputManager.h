@@ -53,6 +53,10 @@ class MappedInputManager {
 #endif
   bool injectRemoteClick(RemoteButton button);
   bool hasRemoteClick() const { return remoteInput.button != RemoteButton::None; }
+  void setButtonContext(bool reader, bool numbers) {
+    readerButtons = reader;
+    numberButtons = numbers;
+  }
   bool wasPressed(Button button) const;
   bool wasReleased(Button button) const;
   // One-shot threshold event while the button is down; consumes its release.
@@ -100,7 +104,6 @@ class MappedInputManager {
   // Configured one-frame action, independent of the gesture that triggered it.
   HomeButtonAction homeButtonAction() const { return homeAction; }
   void resetHomeButtonInput() const {
-    homeButtonInput.reset();
     deferredHomeAction = HomeButtonAction::Ignore;
   }
   bool wasMenuGesture() const;
@@ -152,7 +155,8 @@ class MappedInputManager {
   void suppressNextRelease(Button button) const;
 
   mutable RemoteButtonInput remoteInput;
-  mutable HomeButtonInput homeButtonInput;
+  bool readerButtons = false;
+  bool numberButtons = false;
   mutable HomeButtonAction homeAction = HomeButtonAction::Ignore;
   mutable HomeButtonAction deferredHomeAction = HomeButtonAction::Ignore;
   mutable bool touchHeldOverrideValid = false;

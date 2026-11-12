@@ -36,14 +36,13 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   int windowCount = 0;
   void refreshTocWindow(int start);
 
-  int infoCount = 0;
-  std::string infoLabels[5];
-  int listCount() const override { return epub ? infoCount + epub->getTocItemsCount() : 0; }
+  std::string infoLine;
+  int infoRows = 1;
+  GfxRenderer::Orientation savedOrientation = GfxRenderer::Orientation::Portrait;
+  int listCount() const override { return epub ? infoRows + epub->getTocItemsCount() : 0; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
-  void navigateButtons() override;
-  // Back cancels with a result and Confirm activates on RELEASE here, and a
-  // missing epub swallows everything past Back.
+  // Back cancels with a result; a missing epub swallows everything past Back.
   bool handleButtons() override;
   // Header is drawn inside the safe area (not full-width like the base).
   void drawChrome() override;
@@ -53,4 +52,5 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
                                               const std::shared_ptr<Epub>& epub, int currentTocIndex,
                                               std::optional<BookInfo> bookInfo = std::nullopt);
   void onEnter() override;
+  void onExit() override;
 };

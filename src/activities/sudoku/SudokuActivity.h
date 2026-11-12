@@ -21,6 +21,7 @@ class SudokuActivity final : public Activity, private UiAppHost {
   void loop() override;
   void render(RenderLock&&) override;
   bool acceptsRemoteInput() const override { return routingReady(); }
+  bool usesNumberButtons() const override { return true; }
 
  private:
   enum Action : freeink::ui::ActionId { Cell = 1, Digit, Notes, New };
@@ -41,7 +42,7 @@ class SudokuActivity final : public Activity, private UiAppHost {
   void drawGrid(UiScreen& screen);
   bool readRecord(int slot, uint32_t& revision);
   void saveGame();
-  void freshGame();
+  void freshGame(SudokuGame::Difficulty difficulty = SudokuGame::Difficulty::Medium);
   void requestNewGame();
   void activate(Action action, int value);
 };

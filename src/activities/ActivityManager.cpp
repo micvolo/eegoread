@@ -105,6 +105,8 @@ void ActivityManager::renderTaskLoop() {
 }
 
 void ActivityManager::loop() {
+  mappedInput.setButtonContext(currentActivity && currentActivity->isReaderActivity(),
+                               currentActivity && currentActivity->usesNumberButtons());
   if (mappedInput.consumeSuppressedRelease()) return;
 
   if (currentActivity && currentActivity->requiresExclusiveStorageLoop()) {

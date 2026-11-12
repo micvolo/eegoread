@@ -5,13 +5,9 @@
 #include "activities/UiListActivity.h"
 
 // UiListActivity variant for screens with a tab band above the list (Settings,
-// Text Settings). Navigation is a ring: position 0 is the tab bar, 1..N are
-// the list rows, so props.selectedIndex = ring - 1 (-1 = tab band focused).
-// Each tab owns its own ListNav (selection + viewport memory); activeNav()
+// Text Settings). Each tab owns its own viewport memory; activeNav()
 // redirects the whole UiListActivity protocol (touch routing, swipe scroll,
-// screen sync) to the active tab's state. Button navigation walks the ring on
-// release and steps the TAB on continuous hold. The tab-bar chrome (pill
-// styles, focused band wash) is shared verbatim via buildTabBar().
+// screen sync) to the active tab's state. Tabs and rows activate only by touch.
 //
 // Subclasses own the button semantics wholesale (handleButtons is pure here:
 // the two existing tab screens differ on press-vs-release and what Back does)
@@ -49,8 +45,6 @@ class UiTabListActivity : public UiListActivity {
   int ringPos() const;
   // ACTION_ROW lands as ring = row + 1, then activateIndex(row).
   void onRowAction(const freeink::ui::ActionEvent& event) override;
-  // Press walks the ring; continuous hold steps the tab.
-  void navigateButtons() override;
   // Move to a ring position: tab bar rewinds the viewport, a row pulls the
   // viewport to itself.
   void moveRingTo(int ringIndex);
@@ -66,7 +60,6 @@ class UiTabListActivity : public UiListActivity {
   // Per-tab selection/viewport state, sized in onEnter. Protected so subclass
   // tab-switch code can seed the target tab's ring/viewport.
   std::vector<freeink::ui::ListNav> tabNavs;
-  bool navigationStartedOnTabs = false;
 
  private:
   static void tabActionTrampoline(const freeink::ui::ActionEvent& event, void* user);

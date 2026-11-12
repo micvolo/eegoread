@@ -785,45 +785,6 @@ bool LibraryListActivity::handleButtons() {
   return false;
 }
 
-void LibraryListActivity::navigateButtons() {
-  const int count = listCount();
-  if (mappedInput.wasPressed(MappedInputManager::Button::NavNext) ||
-      mappedInput.wasPressed(MappedInputManager::Button::NavPrevious)) {
-    navigationStartedOnTabs = tabsFocused();
-  }
-  buttonNavigator.onNextPress([this, count] {
-    if (count > 0) moveRingTo(ringPos() == count ? 1 : ringPos() + 1);
-  });
-  buttonNavigator.onPreviousPress([this, count] {
-    if ((!navigationStartedOnTabs || degraded) && count > 0) {
-      moveRingTo(ringPos() <= 1 ? count : ringPos() - 1);
-    }
-  });
-  // Search is an activation: defer it so holding Previous can still step tabs.
-  buttonNavigator.onPreviousRelease([this] {
-    if (navigationStartedOnTabs && tabsFocused() && !degraded) openSearch();
-  });
-  // A held button steps tabs while the strip has focus (the base behaviour
-  // Settings keeps) and page-jumps once the selection is down in the rows,
-  // where fast travel through a long shelf is what a hold means.
-  buttonNavigator.onNextContinuous([this, count] {
-    if (navigationStartedOnTabs) {
-      activeNav().selected = 0;
-      stepTab(1);
-    } else if (count > 0) {
-      moveRingTo(ButtonNavigator::nextPageIndex(selectedEntry(), count, activeNav().pageRows()) + 1);
-    }
-  });
-  buttonNavigator.onPreviousContinuous([this, count] {
-    if (navigationStartedOnTabs) {
-      activeNav().selected = 0;
-      stepTab(-1);
-    } else if (count > 0) {
-      moveRingTo(ButtonNavigator::previousPageIndex(selectedEntry(), count, activeNav().pageRows()) + 1);
-    }
-  });
-}
-
 void LibraryListActivity::buildRows(UiScreen& screen) {
   auto& nav = activeNav();
   const int count = listCount();
@@ -835,7 +796,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   props.labelText = screen.theme().bodyText;
-  props.labelText.maxLines = 2;  // brand manual: long labels wrap
+  props.labelText.maxLines = 1;  // one line with ellipsis; the icon centers on title + author
   // Author under the title in the small label font, as on Home.
   props.subtitleText = screen.theme().smallText;
   props.subtitleText.font = fui::GfxRendererTarget::FONT_LABEL;
@@ -846,6 +807,9 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   // rows edge-to-edge.
   props.rowGap = std::max<int16_t>(screen.theme().listRowGap, 6);
   props.headerUnderline = false;
+  // Icons line up with the header's back arrow: no marker gutter.
+  props.sidePadding = screen.theme().headerSidePadding;
+  props.rowInset = 0;
   syncTabListViewport(screen, props);
 
   // Keep one extra entry in the reusable window for a clipped trailing row.

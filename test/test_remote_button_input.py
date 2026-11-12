@@ -77,8 +77,8 @@ int main() {
     input.update();
     assert(input.injectRemoteClick(remote));
     assert(input.hasRemoteClick());
-    assert(input.wasPressed(button) && input.wasReleased(button));
-    assert(!input.wasPressed(other) && !input.wasReleased(other));
+    // Interfaces ignore remote clicks; only page turns consume them.
+    assert(!input.wasPressed(button) && !input.wasPressed(other));
     assert(!input.isPressed(button) && input.getHeldTime() == 0);
     assert(!input.injectRemoteClick(remote));
     input.update();
@@ -142,8 +142,6 @@ void checkRouting(MappedInputManager& input) {
     for (bool forward : {true, false}) {
       input.update();
       assert(manager.remoteTurn(forward, false));
-      assert(input.wasPressed(forward ? MappedInputManager::Button::NavNext
-                                     : MappedInputManager::Button::NavPrevious));
       assert(manager.currentActivity->pages == 1);
       assert(!manager.remoteTurn(forward, false));
     }

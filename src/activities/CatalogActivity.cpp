@@ -137,12 +137,6 @@ bool CatalogActivity::handleCustomInput() {
   return false;
 }
 
-void CatalogActivity::navigateButtons() {
-  const int before = nav.selected;
-  UiListActivity::navigateButtons();
-  if (nav.selected != before) searchPending = false;
-}
-
 void CatalogActivity::beginDownload(const std::string& title) {
   state = State::DOWNLOADING;
   statusMessage = title;

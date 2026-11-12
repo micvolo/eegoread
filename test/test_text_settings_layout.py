@@ -330,7 +330,7 @@ void checkStyleRowsFit(const BoardConfig::BoardProfile& profile, GfxRenderer::Or
   auto theme = uiThemeTokens(target);
   for (bool checked : {false, true}) {
     for (auto& row : activity.rowItems_) row.toggleChecked = checked;
-    for (int focus : {0, 1, 2, 3, 4}) {
+    for (int focus : {0}) {
       activity.selected = focus;
       activity.nav.reset(focus);
       interactions.clear();

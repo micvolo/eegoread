@@ -19,6 +19,8 @@
 namespace fui = freeink::ui;
 namespace {
 constexpr const char* SAVE_PATHS[] = {"/.crosspoint/sudoku.bin", "/.crosspoint/sudoku.bak"};
+constexpr StrId LEVEL_NAMES[] = {StrId::STR_CHESS_EASY, StrId::STR_CHESS_MEDIUM, StrId::STR_CHESS_HARD,
+                                 StrId::STR_CHESS_EXPERT};
 }  // namespace
 
 void SudokuActivity::onEnter() {
@@ -83,10 +85,10 @@ void SudokuActivity::saveGame() {
   else
     LOG_ERR("SUD", "Save failed; keeping previous game");
 }
-void SudokuActivity::freshGame() {
+void SudokuActivity::freshGame(const SudokuGame::Difficulty difficulty) {
   uint32_t seed = esp_random() ^ micros();
   if (seed == game.seed()) seed ^= 0x9e3779b9u;
-  game.generate(seed);
+  game.generate(seed, difficulty);
   input.clear();
   dirty = true;
 }
@@ -97,11 +99,12 @@ void SudokuActivity::requestNewGame() {
     LOG_ERR("SUD", "OOM: new-game popup");
     return;
   }
-  // Back or a tap outside cancels; the popup lists only the action.
-  const char* options[] = {tr(STR_SUDOKU_START)};
-  newPopup->show(tr(STR_SUDOKU_REPLACE), options, 1, 0, [this](int choice) {
-    if (choice == 0) freshGame();
+  const char* options[] = {I18N.get(LEVEL_NAMES[0]), I18N.get(LEVEL_NAMES[1]), I18N.get(LEVEL_NAMES[2]),
+                           I18N.get(LEVEL_NAMES[3])};
+  newPopup->show(tr(STR_CHESS_LEVEL), options, 4, static_cast<int>(game.difficulty()), [this](int choice) {
+    if (choice >= 0 && choice < 4) freshGame(static_cast<SudokuGame::Difficulty>(choice));
   });
+  newPopup->markCurrentChoice();
   app.clearTapFlash();
   requestUpdate();
 }
@@ -155,20 +158,11 @@ void SudokuActivity::loop() {
     }
     const auto next = MappedInputManager::Button::NavNext;
     const auto previous = MappedInputManager::Button::NavPrevious;
-    if (mappedInput.wasLongPressed(next, 560) || mappedInput.wasLongPressed(previous, 560)) {
-      input.clear();
-      changed = true;
-    } else if (mappedInput.wasReleased(next)) {
+    if (mappedInput.wasReleased(next)) {
       input.step(1);
       changed = true;
     } else if (mappedInput.wasReleased(previous)) {
       input.step(-1);
-      changed = true;
-    }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Power) &&
-        gpio.getPowerButtonHeldTime() <= SETTINGS.getPowerButtonDuration()) {
-      action = Notes;
-      value = 0;
       changed = true;
     }
     if (changed && action != New) activate(action, value);
@@ -294,7 +288,7 @@ void SudokuActivity::buildScreen(UiScreen& screen) {
   const auto statusRow =
       landscape ? panel
                 : panel.inset(fui::Insets{0, static_cast<int16_t>(sidePadding), 0, static_cast<int16_t>(sidePadding)});
-  const char* status = game.complete() ? tr(STR_SUDOKU_COMPLETE) : tr(STR_SUDOKU_EXPERT);
+  const char* status = game.complete() ? tr(STR_SUDOKU_COMPLETE) : I18N.get(LEVEL_NAMES[static_cast<int>(game.difficulty())]);
   if (saveFailed.load())
     status = tr(STR_SUDOKU_SAVE_FAILED);
   else if (!game.complete()) {

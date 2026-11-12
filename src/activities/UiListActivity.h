@@ -10,10 +10,8 @@
 
 // Base for activities hosting a single FreeInkUI list screen. UiAppHost owns
 // the app-hosting protocol (render target, FreeInkApp, uiReady handshake);
-// this base layers the list protocol on top: the touch-routing / swipe-scroll
-// / button-navigation loop (swipes scroll the viewport without moving the
-// selection; buttons move the selection and pull the viewport along via
-// fui::ListNav), and the render skeleton (chrome, app, footer). Subclasses
+// this base layers touch routing, swipe scrolling and the render skeleton
+// (chrome, app, footer) on top. Lists have no navigation focus. Subclasses
 // supply the data: item count, screen content, and what activating a row does.
 //
 // Screens that are not a single list (sliders, tab layouts, state machines)
@@ -59,9 +57,6 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Bounds-checked ACTION_ROW dispatch. Default: selection follows the tapped
   // row, then long-press/activate. UiTabListActivity remaps row -> ring.
   virtual void onRowAction(const freeink::ui::ActionEvent& event);
-  // The button-navigation tail of loop(): press steps the selection, hold
-  // jumps by page. UiTabListActivity replaces it with the ring walk.
-  virtual void navigateButtons();
   // First hook in loop(); return true when the pass is consumed (popups, extra
   // buttons, gestures). Runs before the base button handling.
   virtual bool handleCustomInput() { return false; }

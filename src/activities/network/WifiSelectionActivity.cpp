@@ -982,7 +982,7 @@ void WifiSelectionActivity::buildPromptDialog(UiScreen& screen) {
   props.headline = ssidInfo.c_str();
   props.message = isForget ? tr(STR_FORGET_AND_REMOVE) : tr(STR_SAVE_PASSWORD);
   props.options = options;
-  props.selectionMarker = true;
+  props.selectionMarker = false;
   props.optionCount = 2;
   // Stacked full-width options (matching OptionPopup): side-by-side halves
   // truncate the long "Forget network" label.

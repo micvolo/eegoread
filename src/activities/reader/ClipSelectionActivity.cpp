@@ -441,11 +441,6 @@ void ClipSelectionActivity::cancel() {
   finish();
 }
 
-bool ClipSelectionActivity::handleHomeGesture() {
-  cancel();
-  return true;
-}
-
 void ClipSelectionActivity::loopButtons() {
   const uint8_t buttons = selectionInput.pollButtons(mappedInput, millis());
   if (buttons) {
@@ -605,9 +600,7 @@ void ClipSelectionActivity::loop() {
 }
 
 bool ClipSelectionActivity::handleButtons(const uint8_t buttons) {
-  if (actionPopup.handleButtons(buttons & Input::INPUT_PREVIOUS, buttons & Input::INPUT_NEXT,
-                                buttons & Input::INPUT_CONFIRM, buttons & Input::INPUT_BACK,
-                                [this] { requestUpdate(); }))
+  if (actionPopup.handleBack(buttons & Input::INPUT_BACK, [this] { requestUpdate(); }))
     return true;
 
   if (buttons & Input::INPUT_BACK) {

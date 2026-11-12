@@ -47,7 +47,6 @@ class CatalogActivity : public UiListActivity {
   virtual std::string searchPrefill() const { return {}; }
 
   bool handleCustomInput() override;
-  void navigateButtons() override;
   // Only work in progress keeps the device awake: a connection, fetch,
   // transfer, sign-in poll, or child flow (Wi-Fi picker, search keyboard).
   // Settled screens (lists, pickers, errors, done, not signed in) may auto-sleep.

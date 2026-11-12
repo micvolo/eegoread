@@ -126,7 +126,6 @@ bool UiListActivity::handleSwipeDeleteInput() {
 #endif
 
 void UiListActivity::onRowAction(const fui::ActionEvent& event) {
-  activeNav().selected = event.value;
   if (event.longPress) {
     onRowLongPress(event.value);
     return;
@@ -137,11 +136,6 @@ void UiListActivity::onRowAction(const fui::ActionEvent& event) {
 bool UiListActivity::handleButtons() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     onBackButton();
-    return true;
-  }
-  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    const int selected = activeNav().selected;
-    if (selected >= 0 && selected < listCount()) activateIndex(selected);
     return true;
   }
   return false;
@@ -174,8 +168,7 @@ void UiListActivity::loop() {
   if (handleButtons()) return;
   if (routeListTouch()) return;
 
-  // Swipes scroll the viewport; the selection stays put (it may scroll
-  // off-screen) and button navigation pulls the view back to it.
+  // Swipes scroll the viewport; rows activate only by touch.
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
     auto& n = activeNav();
@@ -186,27 +179,6 @@ void UiListActivity::loop() {
     return;
   }
 
-  navigateButtons();
-}
-
-void UiListActivity::navigateButtons() {
-  buttonNavigator.onNextPress(
-      [this] { moveSelectionTo(ButtonNavigator::nextIndex(activeNav().selected, listCount())); });
-  buttonNavigator.onPreviousPress(
-      [this] { moveSelectionTo(ButtonNavigator::previousIndex(activeNav().selected, listCount())); });
-  // Page by the rows the last build actually drew (pageRows), not the
-  // fixed-height visibleRows estimate: with wrapped labels the estimate
-  // overshoots and rows between pages would never be shown. The measurement
-  // can be one build old while a refresh is in flight; the next layout's
-  // feedback corrects the viewport.
-  buttonNavigator.onNextContinuous([this] {
-    const auto& n = activeNav();
-    moveSelectionTo(ButtonNavigator::nextPageIndex(n.selected, listCount(), n.inputPageRows()));
-  });
-  buttonNavigator.onPreviousContinuous([this] {
-    const auto& n = activeNav();
-    moveSelectionTo(ButtonNavigator::previousPageIndex(n.selected, listCount(), n.inputPageRows()));
-  });
 }
 
 void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, const int selectionOffset) {
@@ -215,23 +187,10 @@ void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, c
   props.toggleHeight = 28;
   props.partialTrailingRow = true;
   auto& n = activeNav();
-  const int prevTop = n.top;
-  const bool trusted = n.trusts(listCount());
-  const int drawn = n.drawnRows;
-
+  n.followPending = false;
   screen.syncListViewport(n, props, listCount(), selectionOffset);
-
-  // When the selection is already visible in the current viewport (based on
-  // the measured drawnRows rather than the unweighted visibleRows estimate),
-  // keep selection-follow anchored instead of jumping to top. Explicit swipe
-  // scrolling clears followPending and must retain its new viewport.
-  if (n.followPending && trusted && drawn > 0) {
-    const int sel = props.selectedIndex;
-    if (sel >= prevTop && sel < prevTop + drawn) {
-      n.top = prevTop;
-      props.topIndex = static_cast<uint16_t>(prevTop);
-    }
-  }
+  props.selectedIndex = -1;
+  props.selectionMarker = fui::SelectionMarker::None;
 }
 
 void UiListActivity::drawChrome() {

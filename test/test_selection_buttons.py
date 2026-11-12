@@ -104,7 +104,7 @@ loop_prefix = "void ClipSelectionActivity::loop() {" + source.split(
     "void ClipSelectionActivity::loop() {", 1
 )[1].split("  int touchX = 0;", 1)[0] + "}\n"
 popup_source = (ROOT / "src/components/OptionPopup.h").read_text()
-popup_buttons = "  bool handleButtons(" + popup_source.split("  bool handleButtons(", 1)[1].split(
+popup_buttons = "  bool handleBack(" + popup_source.split("  bool handleBack(", 1)[1].split(
     "  bool processRender(", 1
 )[0]
 popup_harness = r"""
@@ -128,7 +128,7 @@ struct Popup {
   // Model an outside release after the shared touch router finds no dialog hit.
   bool handleInput(const Input& input, const std::function<void()>& update) {
     if (active && input.outsideTap) { active = false; update(); return true; }
-    return handleButtons(false, false, input.confirm, input.back, update);
+    return handleBack(input.back, update);
   }
 };
 struct ClipSelectionActivity {
@@ -139,7 +139,7 @@ struct ClipSelectionActivity {
   void requestUpdate() {}
   void cancel() { ++cancellations; }
   void loopButtons() {
-    actionPopup.handleButtons(false, false, mappedInput.confirm, mappedInput.back, [this] { requestUpdate(); });
+    actionPopup.handleBack(mappedInput.back, [this] { requestUpdate(); });
   }
   void loop();
 };
@@ -159,11 +159,6 @@ int main() {
     selection.loop();
     assert(selection.cancellations == 1);
   }
-  ClipSelectionActivity confirmed;
-  confirmed.actionPopup.onSelectCallback = [&](int) { confirmed.cancel(); };
-  confirmed.mappedInput.confirm = true;
-  confirmed.loop();
-  assert(confirmed.cancellations == 1);
   ClipSelectionActivity usable;
   usable.wordCount = 1;
   usable.mappedInput.back = true;

@@ -102,46 +102,16 @@ class OptionPopup {
           requestUpdate();
           return true;
         }
-        if (snap.touchPressed) {
-          // Touch-down on an option moves the highlight (route() latched the
-          // hit as the active interaction; read it back, no re-hit-testing).
-          const int16_t idx = interactions.activeIndex();
-          if (idx >= 0) {
-            const freeink::ui::Interaction& hit = interactions.publishedData()[idx];
-            if (hit.action == ACTION_OPTION && selectedIndex != hit.value) {
-              selectedIndex = hit.value;
-              requestUpdate();
-            }
-          }
-        }
       }
       return true;
     }
 
-    return handleButtons(input.wasPressed(MappedInputManager::Button::NavPrevious),
-                         input.wasPressed(MappedInputManager::Button::NavNext),
-                         input.wasReleased(MappedInputManager::Button::Confirm),
-                         input.wasReleased(MappedInputManager::Button::Back), requestUpdate);
+    return handleBack(input.wasReleased(MappedInputManager::Button::Back), requestUpdate);
   }
 
-  bool handleButtons(const bool previous, const bool next, const bool confirm, const bool back,
-                     const std::function<void()>& requestUpdate) {
+  bool handleBack(const bool back, const std::function<void()>& requestUpdate) {
     if (!active) return false;
-    const int count = std::min<int>(ownedStrings.size(), MAX_OPTIONS);
-    if (previous) {
-      selectedIndex = (selectedIndex - 1 + count) % count;
-      requestUpdate();
-      return true;
-    } else if (next) {
-      selectedIndex = (selectedIndex + 1) % count;
-      requestUpdate();
-      return true;
-    } else if (confirm) {
-      active = false;
-      if (onSelectCallback) onSelectCallback(selectedIndex);
-      requestUpdate();
-      return true;
-    } else if (back) {
+    if (back) {
       active = false;
       requestUpdate();
       return true;
@@ -191,7 +161,7 @@ class OptionPopup {
       options[i].label = ownedStrings[i].c_str();
       options[i].action = ACTION_OPTION;
       options[i].value = static_cast<int16_t>(i);
-      options[i].state = (i == selectedIndex) ? fui::StateFocused : fui::StateNormal;
+      options[i].state = fui::StateNormal;
       if (i == activeChoice) options[i].state |= fui::StateSelected;
     }
 
@@ -205,12 +175,11 @@ class OptionPopup {
       props.messageText.maxLines = 6;
     }
     props.options = options;
-    props.selectionMarker = true;
+    props.selectionMarker = false;
     props.optionCount = count;
     // One option per row, like a list (brand manual: popups).
     props.verticalOptions = true;
-    // Touch only: physical buttons stay on the legacy wrap/confirm path above,
-    // so the buffer never competes with it for focus/confirm dispatch.
+    // Options activate only by touch. Back dismisses without changing the value.
     props.inputMask = fui::InputTouch;
     props.titleText.font = fui::GfxRendererTarget::FONT_BODY;
     props.titleText.bold = true;

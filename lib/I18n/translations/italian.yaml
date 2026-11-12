@@ -704,3 +704,8 @@ STR_CHESS_ROOK: "Torre"
 STR_CHESS_BISHOP: "Alfiere"
 STR_CHESS_KNIGHT: "Cavallo"
 STR_CHESS_SAVE_FAILED: "Salvataggio fallito"
+
+STR_BOOK_INFO: "Info libro"
+STR_TOTAL_PAGES_SHORT: "%d pagine totali"
+STR_CHAPTER_PAGES_SHORT: "%d/%d pagine capitolo"
+STR_CHAPTERS_HEADING: "Capitoli:"

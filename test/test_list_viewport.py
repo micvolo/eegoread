@@ -47,15 +47,6 @@ int main() {
     activity.syncListViewport(screen, props, offset);
     assert(nav.top == 0 && props.topIndex == 0 && nav.selected == 5 + offset);
 
-    // Wrapped settings rows: button follow must preserve the measured viewport
-    // even when the fixed-height estimate says the entire list fits.
-    activity.count = 6;
-    screen.height = 160;
-    nav.onListRendered(2, 3, true);
-    nav.drawnCount = 6;
-    nav.requestSelection(3 + offset);
-    activity.syncListViewport(screen, props, offset);
-    assert(nav.top == 2 && props.topIndex == 2);
   }
 }
 """

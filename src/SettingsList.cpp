@@ -368,12 +368,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   // on next WiFi connect, which is useful when crossing time zones.
   emit(SettingInfo::Toggle(StrId::STR_CLOCK_SYNCED, &EegoreadSettings::clockHasBeenSynced, "clockHasBeenSynced",
                            StrId::STR_CUSTOMISE_STATUS_BAR));
-  if (BoardConfig::hasHomeKey()) {
-    for (unsigned i = 0; i < 3; ++i) {
-      emit(SettingInfo::StaticEnum(home_button::GESTURE_LABELS[i], home_button::FIELDS[i], home_button::ACTION_LABELS,
-                                   home_button::KEYS[i], StrId::STR_CAT_CONTROLS));
-    }
-  }
 }
 
 std::vector<SettingInfo> getBaseSettingsList(const size_t extraCapacity) {

@@ -49,7 +49,6 @@ void UiTabListActivity::tabActionTrampoline(const fui::ActionEvent& event, void*
 }
 
 void UiTabListActivity::onRowAction(const fui::ActionEvent& event) {
-  activeNav().selected = event.value + 1;  // ring position, not row index
   if (event.longPress) {
     onRowLongPress(event.value);
     return;
@@ -65,34 +64,6 @@ void UiTabListActivity::moveRingTo(const int ringIndex) {
   requestUpdate();
 }
 
-void UiTabListActivity::navigateButtons() {
-  if (mappedInput.wasPressed(MappedInputManager::Button::NavNext) ||
-      mappedInput.wasPressed(MappedInputManager::Button::NavPrevious)) {
-    navigationStartedOnTabs = ringPos() == 0;
-  }
-  // Buttons walk the tab band (index 0) plus the rows (1..listCount).
-  const int ringSize = listCount() + 1;
-  buttonNavigator.onNextPress([this, ringSize] { moveRingTo(ButtonNavigator::nextIndex(ringPos(), ringSize)); });
-  buttonNavigator.onPreviousPress(
-      [this, ringSize] { moveRingTo(ButtonNavigator::previousIndex(ringPos(), ringSize)); });
-  buttonNavigator.onNextContinuous([this] {
-    if (navigationStartedOnTabs) {
-      activeNav().selected = 0;
-    } else if (ringPos() == 0 && listCount() > 0) {
-      activeNav().selected = 1;
-    }
-    stepTab(1);
-  });
-  buttonNavigator.onPreviousContinuous([this] {
-    if (navigationStartedOnTabs) {
-      activeNav().selected = 0;
-    } else if (ringPos() == 0 && listCount() > 0) {
-      activeNav().selected = 1;
-    }
-    stepTab(-1);
-  });
-}
-
 void UiTabListActivity::syncTabListViewport(UiScreen& screen, fui::ListProps& props) {
   syncListViewport(screen, props, 1);
 }
@@ -100,7 +71,7 @@ void UiTabListActivity::syncTabListViewport(UiScreen& screen, fui::ListProps& pr
 void UiTabListActivity::buildTabBar(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  // Active tabs use shared text selection; navigation focus adds the dash.
+  // The active tab is underlined; there is no button-navigation focus.
   // Stack array, not a heap vector: this runs on every render and the tab
   // count is small and fixed.
   constexpr int MAX_TABS = 8;
@@ -131,15 +102,15 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
       label.action = ACTION_TAB;
       label.inputMask = fui::InputTouch;
       label.text = screen.theme().smallText;
-      label.text.bold = tabs[i].selected;
+      label.text.bold = false;  // the active tab is underlined, never bold
       label.tabStyles = styles;
       label.textSelection = true;
-      label.navigationMarker = ringPos() == 0;
+      label.navigationMarker = false;
       label.divider = false;
       label.tabInset = fui::Insets{0, 0, 0, 0};
       label.contentInset = fui::Insets{0, 0, 0, 0};
       label.indicatorIcon = fui::bitmapFromIcon(icon_header_back_32);
-      label.indicatorSize = 16;
+      label.indicatorSize = 32;
       const int left = band.x + band.width * i / count;
       const int right = band.x + band.width * (i + 1) / count;
       fui::tabBar(screen.frame(),

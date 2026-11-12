@@ -280,7 +280,6 @@ Rect optionDialog(Frame<MaxInteractions>& frame, Rect rect, const OptionDialogPr
         // reserved dash gutter, so focus never moves the text.
         bp.padding.left = EM_DASH_ADVANCE;
         bp.text.align = TextAlign::Left;
-        bp.text.bold = bp.text.bold || activeChoice;
       } else if (optionRect.width >= EM_DASH_WIDTH + 60) {
         // Reserve the marker only when the option has room; compact steppers
         // retain their full text area.

@@ -436,10 +436,7 @@ inline ListRowLayout measureListRow(const DrawTarget& target, AssetResolver* ass
   const int16_t rowH = props.rowHeight > 0 ? props.rowHeight : 36;
   const int16_t sidePad = props.sidePadding < 0 ? 8 : props.sidePadding;
   TextStyle labelStyle = props.labelText;
-  labelStyle.bold =
-      labelStyle.bold || item.bold ||
-      (props.underlineActive && (hasState(item.state, StateChecked) || hasState(item.state, StateSelected) ||
-                                 (item.toggle && item.toggleChecked)));
+  labelStyle.bold = labelStyle.bold || item.bold;  // selection is underline only
   const int16_t labelLh = target.lineHeight(labelStyle.font);
   const BitmapRef icon = item.icon ? item.icon : resolveBitmap(assets, item.iconAsset);
   const int16_t iconSize = icon ? (props.iconSize > 0 ? props.iconSize : icon.width) : 0;
@@ -627,10 +624,7 @@ void list(Frame<MaxInteractions>& frame, Rect rect, const ListProps& props) {
       continue;
     }
     TextStyle labelStyle = props.labelText;
-    labelStyle.bold =
-        labelStyle.bold || item.bold ||
-        (props.underlineActive && (hasState(item.state, StateChecked) || hasState(item.state, StateSelected) ||
-                                   (item.toggle && item.toggleChecked)));
+    labelStyle.bold = labelStyle.bold || item.bold;  // selection is underline only
     const ListRowLayout layout = measureListRow(frame.target(), frame.assets(), rowArea.width, props, item);
     const int16_t itemH = layout.height;
     const int16_t subH = layout.subtitleHeight;
