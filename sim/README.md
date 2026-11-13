@@ -13,9 +13,11 @@ From the repository root, after installing the dependencies listed by
 ./eegoread sim
 ```
 
-Open `http://localhost:8765`, or `http://localhost:8765/mini` for the screen alone. Click to tap, drag to swipe, or hold for a long
-press. The on-screen controls describe the physical keys. Use the rotation,
-zoom and PNG controls to inspect the actual framebuffer.
+Open `http://localhost:8765`: the device at panel size, top-right on white.
+Click to tap, drag to swipe, hold for a long press. The hairline tabs on the
+edges are the keys (power on top, up/down on the side, home bar below); the
+keyboard works too (←/↑, →/↓, Enter, Esc). `http://localhost:8765/debug` keeps
+the rotation, zoom, PNG and log controls.
 
 Books and settings persist in the ignored `sim/sdcard` and `sim/nvs` directories.
 Add your own books to `sim/sdcard`, or select a separate SD directory with

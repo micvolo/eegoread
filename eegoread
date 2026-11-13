@@ -23,8 +23,43 @@ case "$command_name" in
     echo 'Ready: eegoread.bin (application image)'
     ;;
   flash)
-    pio run -t upload "$@"
-    cp .pio/build/eego_a4/firmware.bin eegoread.bin
+    # Fast path: rebuild only when sources changed since the last build, then
+    # write with esptool --diff-with so only changed flash sectors are sent.
+    # Any extra argument (or --full) falls back to plain `pio run -t upload`.
+    if [[ $# -gt 0 ]]; then
+      [[ "$1" == --full ]] && shift
+      rm -rf .pio/flashed
+      pio run -t upload "$@"
+      cp .pio/build/eego_a4/firmware.bin eegoread.bin
+      exit
+    fi
+    fw=.pio/build/eego_a4
+    if [[ ! -f "$fw/firmware.bin" ]] || [[ -n "$(find src lib freeink-sdk scripts assets platformio.ini partitions.csv platformio.local.ini \
+         -newer "$fw/firmware.bin" -type f ! -name '*.generated.h' ! -path 'lib/I18n/I18n*' ! -path '*/__pycache__/*' \
+         -print -quit 2>/dev/null)" ]]; then
+      pio run
+    else
+      echo 'Sources unchanged since last build: skipping PlatformIO.'
+    fi
+    cp "$fw/firmware.bin" eegoread.bin
+    esptool="$HOME/.platformio/penv/bin/esptool"
+    boot_app0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
+    port="${EEGO_PORT:-$(ls /dev/cu.usbmodem* 2>/dev/null | head -1 || true)}"
+    images=("$fw/bootloader.bin" "$fw/partitions.bin" "$boot_app0" "$fw/firmware.bin")
+    write() {
+      "$esptool" --chip esp32s3 ${port:+--port "$port"} --baud 921600 --before default-reset --after hard-reset \
+        write-flash -z --flash-mode dio --flash-freq 80m --flash-size detect \
+        0x0 "${images[0]}" 0x8000 "${images[1]}" 0xe000 "${images[2]}" 0x10000 "${images[3]}" "$@"
+    }
+    last=.pio/flashed
+    prev=("$last/bootloader.bin" "$last/partitions.bin" "$last/boot_app0.bin" "$last/firmware.bin")
+    if [[ -f "${prev[3]}" ]] && write --diff-with "${prev[@]}"; then :
+    else
+      rm -rf "$last"
+      write
+    fi
+    mkdir -p "$last"
+    cp "${images[@]}" "$last/"
     ;;
   sim)
     port=8765
@@ -59,8 +94,10 @@ case "$command_name" in
 eegoread — EEGO A4
 
   ./eegoread build                  Compile; write eegoread.bin in this folder
-  ./eegoread flash                  Compile and install over USB with PlatformIO
-  ./eegoread sim [--no-open]         Run the same UI at http://localhost:8765 (/mini: screen only)
+  ./eegoread flash                  Compile if needed, install only changed sectors
+                                    (EEGO_PORT=/dev/... to pick the port)
+  ./eegoread flash --full           Plain PlatformIO build + upload
+  ./eegoread sim [--no-open]         Run the same UI at http://localhost:8765 (/debug: tools)
                  [--port N] [--sd DIRECTORY]
 
 First setup: python3 -m venv .venv
