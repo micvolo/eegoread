@@ -61,6 +61,16 @@ case "$command_name" in
     mkdir -p "$last"
     cp "${images[@]}" "$last/"
     ;;
+  size)
+    [[ -f .pio/build/eego_a4/firmware.elf ]] || pio run
+    python3 scripts/size.py .pio/build/eego_a4/firmware.elf .pio/build/eego_a4/firmware.bin \
+      "$HOME/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32s3-elf-nm" "${1:-20}"
+    ;;
+  log)
+    port="${EEGO_PORT:-$(ls /dev/cu.usbmodem* 2>/dev/null | head -1 || true)}"
+    [[ -n "$port" ]] || { echo 'No device on USB (set EEGO_PORT).' >&2; exit 1; }
+    "$HOME/.platformio/penv/bin/python" scripts/serial_log.py "$port" "${1:-0}"
+    ;;
   sim)
     port=8765
     sim_args=(--port "$port")
@@ -88,6 +98,8 @@ eegoread — EEGO A4
   ./eegoread flash                  Compile if needed, install only changed sectors
                                     (EEGO_PORT=/dev/... to pick the port)
   ./eegoread flash --full           Plain PlatformIO build + upload
+  ./eegoread size [N]               Flash/RAM report, top N symbols, delta vs last run
+  ./eegoread log [SECONDS]          Serial log from the device (default: until Ctrl-C)
   ./eegoread sim [--port N] [--sd DIRECTORY]
                                     Agent-only UI simulator (screenshots)
 
