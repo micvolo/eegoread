@@ -13,7 +13,7 @@ From the repository root, after installing the dependencies listed by
 ./eegoread sim
 ```
 
-Open `http://localhost:8765`. Click to tap, drag to swipe, or hold for a long
+Open `http://localhost:8765`, or `http://localhost:8765/mini` for the screen alone. Click to tap, drag to swipe, or hold for a long
 press. The on-screen controls describe the physical keys. Use the rotation,
 zoom and PNG controls to inspect the actual framebuffer.
 

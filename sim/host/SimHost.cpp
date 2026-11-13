@@ -287,8 +287,8 @@ void handle(int fd) {
     close(fd);
     return;
   }
-  if (req.method == "GET" && (req.path == "/" || req.path == "/index.html")) {
-    std::ifstream f(std::string(SIM_SOURCE_DIR) + "/web/index.html");
+  if (req.method == "GET" && (req.path == "/" || req.path == "/index.html" || req.path == "/mini")) {
+    std::ifstream f(std::string(SIM_SOURCE_DIR) + (req.path == "/mini" ? "/web/mini.html" : "/web/index.html"));
     std::stringstream ss;
     ss << f.rdbuf();
     respond(fd, 200, "text/html; charset=utf-8", ss.str());

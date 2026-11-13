@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EEGO A4</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  img { display: block; max-width: 100vw; max-height: 100vh; touch-action: none; user-select: none; cursor: default; }
+</style>
+</head>
+<body>
+<img id="screen" alt="" draggable="false">
+<script>
+// Minimal viewer: the screen only. Click = tap, drag = swipe, hold = long press.
+// Keys: ←/↑ previous, →/↓ next, Enter/Space power, Esc/H home.
+const W = 768, H = 552;
+const img = document.getElementById('screen');
+let seq = 0, turns = 1;
+const send = s => fetch('/input', { method: 'POST', body: s }).catch(() => {});
+const refresh = () => { img.src = `/screen.png?rot=${turns}&s=${seq}&t=${Date.now()}`; };
+
+(async function poll() {
+  for (;;) {
+    try {
+      const st = await (await fetch(`/wait?seq=${seq}&timeout=20000`)).json();
+      const changed = st.seq !== seq || st.rot !== turns;
+      seq = st.seq; turns = st.rot;
+      if (changed) refresh();
+    } catch (e) { await new Promise(r => setTimeout(r, 700)); seq = -1; }
+  }
+})();
+
+function toPanel(ev) {
+  const r = img.getBoundingClientRect();
+  const dw = turns % 2 ? H : W, dh = turns % 2 ? W : H;
+  const u = Math.max(0, Math.min(dw - 1, Math.round((ev.clientX - r.left) * dw / r.width)));
+  const v = Math.max(0, Math.min(dh - 1, Math.round((ev.clientY - r.top) * dh / r.height)));
+  switch (turns) {
+    case 1: return [v, H - 1 - u];
+    case 2: return [W - 1 - u, H - 1 - v];
+    case 3: return [W - 1 - v, u];
+    default: return [u, v];
+  }
+}
+let touching = false, last = 0;
+img.addEventListener('pointerdown', ev => {
+  ev.preventDefault(); img.setPointerCapture(ev.pointerId); touching = true;
+  send(`touchdown ${toPanel(ev).join(' ')}`);
+});
+img.addEventListener('pointermove', ev => {
+  if (!touching || performance.now() - last < 30) return;
+  last = performance.now();
+  send(`touchmove ${toPanel(ev).join(' ')}`);
+});
+const end = ev => { if (!touching) return; touching = false; send(`touchup ${toPanel(ev).join(' ')}`); };
+img.addEventListener('pointerup', end);
+img.addEventListener('pointercancel', end);
+
+const keys = { ArrowUp: 'up', ArrowLeft: 'up', ArrowDown: 'down', ArrowRight: 'down',
+               Enter: 'power', ' ': 'power', Escape: 'home', h: 'home', H: 'home' };
+document.addEventListener('keydown', ev => {
+  const k = keys[ev.key];
+  if (!k || ev.metaKey || ev.ctrlKey) return;
+  ev.preventDefault();
+  if (!ev.repeat) send(`keydown ${k}`);
+});
+document.addEventListener('keyup', ev => { const k = keys[ev.key]; if (k) send(`keyup ${k}`); });
+</script>
+</body>
+</html>

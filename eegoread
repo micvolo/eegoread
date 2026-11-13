@@ -60,7 +60,7 @@ eegoread — EEGO A4
 
   ./eegoread build                  Compile; write eegoread.bin in this folder
   ./eegoread flash                  Compile and install over USB with PlatformIO
-  ./eegoread sim [--no-open]         Run the same UI at http://localhost:8765
+  ./eegoread sim [--no-open]         Run the same UI at http://localhost:8765 (/mini: screen only)
                  [--port N] [--sd DIRECTORY]
 
 First setup: python3 -m venv .venv
