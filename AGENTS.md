@@ -56,6 +56,26 @@ New sections must look like they were always there:
 | `scripts/` | build hooks (i18n, html, library patches) and tools |
 | `sim/` | host simulator (agent-only, see below) |
 
+## Curating a book
+
+Every EPUB the user adds is curated before reading; the book info page shows
+the notes (order: reading, the book, the author, recommended, chapters).
+
+1. Read the OPF and the opening chapters; verify every fact on the web. If a
+   fact is not certain, leave it out — never invent.
+2. Write NOTES.json in the book's language:
+   - `year`: first publication of the original; `original`: original title
+     (only if translated); `translator`.
+   - `about`: what to know, no spoilers, ≤ 400 characters.
+   - `anecdote`: 1–2 sentences on how the book came to be or was received.
+   - `author-life`: "Place YYYY – Place YYYY"; `author-bio`: ≤ 300 characters.
+   - `recommended`: exactly 3 × `"Title|Author|Why"` (local-edition titles,
+     the why in one short line).
+3. `scripts/curate_epub.py BOOK.epub NOTES.json --sd /Volumes/EEGOREAD`:
+   renames to `Author - Title.epub`, strips Calibre/store junk, writes the
+   notes as `<meta name="eegoread:KEY">` and moves the reading position.
+4. Also check cover, language and TOC titles; report fake chapters.
+
 ## Loop — after every change
 
 ```sh

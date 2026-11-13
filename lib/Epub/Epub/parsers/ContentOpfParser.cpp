@@ -41,6 +41,9 @@ bool isXmlWhitespace(const char c) { return c == ' ' || c == '\t' || c == '\r' |
 // far below this anyway, so overflow is clamped, not fatal.
 constexpr size_t MAX_METADATA_TEXT = 512;
 constexpr size_t MAX_COLLECTION_CANDIDATES = 8;
+// Book notes are short paragraphs; anything longer is clamped the same way.
+constexpr size_t MAX_NOTE_TEXT = 1024;
+constexpr size_t MAX_RECOMMENDED = 5;
 
 void appendMetadataText(std::string& out, const XML_Char* text, const int len, bool& spacePending,
                         bool* separatorPending = nullptr) {
@@ -73,10 +76,10 @@ std::string lowerAscii(std::string value) {
   return value;
 }
 
-std::string boundedMetadataValue(const XML_Char* value) {
+std::string boundedMetadataValue(const XML_Char* value, const size_t maxLength = MAX_METADATA_TEXT) {
   if (!value) return {};
   size_t length = 0;
-  while (length < MAX_METADATA_TEXT && value[length] != '\0') ++length;
+  while (length < maxLength && value[length] != '\0') ++length;
   return std::string(value, length);
 }
 
@@ -281,7 +284,7 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
       if (xmlLocalNameEquals(atts[i], "name")) {
         metaName = boundedMetadataValue(atts[i + 1]);
       } else if (xmlLocalNameEquals(atts[i], "content")) {
-        content = boundedMetadataValue(atts[i + 1]);
+        content = boundedMetadataValue(atts[i + 1], MAX_NOTE_TEXT);
       } else if (xmlLocalNameEquals(atts[i], "property")) {
         self->metaProperty = boundedMetadataValue(atts[i + 1]);
       } else if (xmlLocalNameEquals(atts[i], "refines")) {
@@ -297,6 +300,18 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
     if (lowerName == "calibre:series" && self->calibreSeries.empty()) self->calibreSeries = content;
     if (lowerName == "calibre:series_index" && !self->calibreSeriesIndex.has_value()) {
       self->calibreSeriesIndex = parseFiniteFloat(content);
+    }
+    if (lowerName.rfind("eegoread:", 0) == 0 && !content.empty()) {
+      auto& notes = self->notes;
+      const std::string key = lowerName.substr(9);
+      if (key == "year") notes.year = content;
+      else if (key == "original") notes.original = content;
+      else if (key == "translator") notes.translator = content;
+      else if (key == "about") notes.about = content;
+      else if (key == "anecdote") notes.anecdote = content;
+      else if (key == "author-life") notes.authorLife = content;
+      else if (key == "author-bio") notes.authorBio = content;
+      else if (key == "recommended" && notes.recommended.size() < MAX_RECOMMENDED) notes.recommended.push_back(content);
     }
 
     const std::string property = lowerAscii(self->metaProperty);

@@ -90,6 +90,7 @@ class ContentOpfParser final : public Print {
   std::string asin;
   std::string series;
   std::optional<float> seriesIndex;
+  Epub::BookNotes notes;
   std::string tocNcxPath;
   std::string tocNavPath;  // EPUB 3 nav document path
   std::string coverItemHref;

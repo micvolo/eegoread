@@ -13,6 +13,7 @@
 #include "Epub/css/CssParser.h"
 
 class ZipFile;
+class ContentOpfParser;
 
 class Epub {
  public:
@@ -21,6 +22,23 @@ class Epub {
     std::string asin;
     std::string series;
     std::optional<float> seriesIndex;
+  };
+  // Curated notes for the book info page, written into the OPF as
+  // <meta name="eegoread:KEY" content="..."/>. Each recommendation is
+  // "Title|Author|Why".
+  struct BookNotes {
+    std::string year;
+    std::string original;
+    std::string translator;
+    std::string about;
+    std::string anecdote;
+    std::string authorLife;
+    std::string authorBio;
+    std::vector<std::string> recommended;
+    bool empty() const {
+      return year.empty() && original.empty() && translator.empty() && about.empty() && anecdote.empty() &&
+             authorLife.empty() && authorBio.empty() && recommended.empty();
+    }
   };
 
  private:
@@ -46,6 +64,9 @@ class Epub {
   // User-presentable reason the encrypted-entry accessor could not be opened.
   std::string protectionError;
 
+  // Streams only the OPF <metadata> block through a fresh parser, then hands it to `take`.
+  template <typename Take>
+  bool readOpfMetadata(Take take);
   bool findContentOpfFile(std::string* contentOpfFile, ZipFile* sharedZip = nullptr) const;
   bool parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, bool writeSpineEntries = true,
                        bool metadataOnly = false, ZipFile* sharedZip = nullptr);
@@ -63,6 +84,7 @@ class Epub {
   bool load(bool buildIfMissing = true, bool skipLoadingCss = false);
   bool loadMetadata(std::string& title, std::string& author);
   bool loadSyncMetadata(SyncMetadata& metadata);
+  bool loadBookNotes(BookNotes& notes);
   bool clearCache() const;
   void setupCacheDir() const;
   const std::string& getCachePath() const;

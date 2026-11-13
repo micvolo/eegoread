@@ -687,43 +687,41 @@ bool Epub::loadMetadata(std::string& title, std::string& author) {
   return true;
 }
 
-bool Epub::loadSyncMetadata(SyncMetadata& metadata) {
-  metadata = {};
-
+template <typename Take>
+bool Epub::readOpfMetadata(Take take) {
   ZipFile zip(filepath);
   if (!zip.open()) {
-    LOG_DBG("EBP", "Could not open ePub for sync metadata: %s", filepath.c_str());
+    LOG_DBG("EBP", "Could not open ePub for metadata: %s", filepath.c_str());
     return false;
   }
-
-  std::string contentOpfFilePath;
-  if (!findContentOpfFile(&contentOpfFilePath, &zip)) {
+  std::string opfPath;
+  size_t opfSize;
+  if (!findContentOpfFile(&opfPath, &zip) || !zip.getInflatedFileSize(opfPath.c_str(), &opfSize)) {
     zip.close();
     return false;
   }
-
-  size_t contentOpfSize;
-  if (!zip.getInflatedFileSize(contentOpfFilePath.c_str(), &contentOpfSize)) {
-    zip.close();
-    return false;
-  }
-
-  const std::string basePath = contentOpfFilePath.substr(0, contentOpfFilePath.find_last_of('/') + 1);
-  ContentOpfParser parser(cachePath, basePath, contentOpfSize, nullptr, true);
-  if (!parser.setup()) {
-    zip.close();
-    return false;
-  }
-
-  const bool read = zip.readFileToStream(contentOpfFilePath.c_str(), parser, 1024, true);
+  const std::string basePath = opfPath.substr(0, opfPath.find_last_of('/') + 1);
+  ContentOpfParser parser(cachePath, basePath, opfSize, nullptr, true);
+  const bool read = parser.setup() && zip.readFileToStream(opfPath.c_str(), parser, 1024, true);
   zip.close();
   if (!read) return false;
-
-  metadata.isbn = std::move(parser.isbn);
-  metadata.asin = std::move(parser.asin);
-  metadata.series = std::move(parser.series);
-  metadata.seriesIndex = parser.seriesIndex;
+  take(parser);
   return true;
+}
+
+bool Epub::loadSyncMetadata(SyncMetadata& metadata) {
+  metadata = {};
+  return readOpfMetadata([&](ContentOpfParser& parser) {
+    metadata.isbn = std::move(parser.isbn);
+    metadata.asin = std::move(parser.asin);
+    metadata.series = std::move(parser.series);
+    metadata.seriesIndex = parser.seriesIndex;
+  });
+}
+
+bool Epub::loadBookNotes(BookNotes& notes) {
+  notes = {};
+  return readOpfMetadata([&](ContentOpfParser& parser) { notes = std::move(parser.notes); });
 }
 
 bool Epub::clearCache() const {

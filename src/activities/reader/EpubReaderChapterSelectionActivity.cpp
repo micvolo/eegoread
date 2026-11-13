@@ -43,26 +43,86 @@ void EpubReaderChapterSelectionActivity::onEnter() {
     return;
   }
 
-  // Give each reading metric its own row below the title and author.
-  infoRows = 1;
-  if (bookInfo) {
-    char part[96];
-    snprintf(part, sizeof(part), tr(STR_BOOK_PROGRESS_PERCENT), bookInfo->progressPercent);
-    infoLines[infoRows++ - 1] = part;
-    if (bookInfo->estimatedBookPages > 0) {
-      snprintf(part, sizeof(part), tr(STR_BOOK_ESTIMATED_PAGES), bookInfo->estimatedBookPages);
-      infoLines[infoRows++ - 1] = part;
-    }
-    if (bookInfo->chapterPages > 0) {
-      snprintf(part, sizeof(part), tr(STR_CHAPTER_PAGE_POSITION), bookInfo->currentPage, bookInfo->chapterPages);
-      infoLines[infoRows++ - 1] = part;
-    }
-  }
-  // Title, author and metrics all scroll with the chapters.
-  // Initial viewport follows the book details, never the chapter being read.
+  buildInfoRows();
+  // Everything scrolls with the chapters; the initial viewport opens on the
+  // reading rows, never on the chapter being read.
   // Current-chapter emphasis is independent of the navigation selection.
   nav.reset();
   windowStart = -1;
+}
+
+void EpubReaderChapterSelectionActivity::buildInfoRows() {
+  info.clear();
+  const char* heading = nullptr;
+  auto add = [&](std::string label, std::string subtitle = {}, const uint8_t maxLines = 1, const bool bold = false) {
+    if (label.empty()) return;
+    InfoRow row;
+    row.label = std::move(label);
+    row.subtitle = std::move(subtitle);
+    row.heading = heading;
+    row.bold = bold;
+    row.maxLines = maxLines;
+    info.push_back(std::move(row));
+    heading = nullptr;
+  };
+  constexpr uint8_t PARAGRAPH = 16;
+  char part[128];
+
+  if (bookInfo) {
+    heading = tr(STR_READING_HEADING);
+    snprintf(part, sizeof(part), tr(STR_BOOK_PROGRESS_PERCENT), bookInfo->progressPercent);
+    add(part);
+    if (bookInfo->estimatedBookPages > 0) {
+      snprintf(part, sizeof(part), tr(STR_BOOK_ESTIMATED_PAGES), bookInfo->estimatedBookPages);
+      add(part);
+    }
+    if (bookInfo->chapterPages > 0) {
+      snprintf(part, sizeof(part), tr(STR_CHAPTER_PAGE_POSITION), bookInfo->currentPage, bookInfo->chapterPages);
+      add(part);
+    }
+  }
+
+  Epub::BookNotes notes;
+  epub->loadBookNotes(notes);
+
+  heading = tr(STR_BOOK_HEADING);
+  add(epub->getTitle(), epub->getAuthor(), 4, true);
+  std::string facts = notes.year;
+  auto join = [&facts](const std::string& piece) {
+    if (piece.empty()) return;
+    if (!facts.empty()) facts += " \xC2\xB7 ";
+    facts += piece;
+  };
+  join(notes.original);
+  if (!notes.translator.empty()) {
+    snprintf(part, sizeof(part), tr(STR_TRANSLATED_BY), notes.translator.c_str());
+    join(part);
+  }
+  add(std::move(facts), {}, 3);
+  add(std::move(notes.about), {}, PARAGRAPH);
+  add(std::move(notes.anecdote), {}, PARAGRAPH);
+
+  if (!notes.authorBio.empty() || !notes.authorLife.empty()) {
+    heading = tr(STR_AUTHOR_HEADING);
+    add(epub->getAuthor(), std::move(notes.authorLife), 2, true);
+    add(std::move(notes.authorBio), {}, PARAGRAPH);
+  }
+
+  heading = tr(STR_RECOMMENDED_HEADING);
+  for (const auto& entry : notes.recommended) {
+    // "Title|Author|Why": the title reads as the row, author and reason beneath.
+    const size_t first = entry.find('|');
+    const size_t second = first == std::string::npos ? std::string::npos : entry.find('|', first + 1);
+    std::string title = entry.substr(0, first);
+    std::string detail;
+    if (first != std::string::npos) {
+      detail = entry.substr(first + 1, second == std::string::npos ? std::string::npos : second - first - 1);
+      if (second != std::string::npos) detail += " \xE2\x80\x94 " + entry.substr(second + 1);
+    }
+    add(std::move(title), std::move(detail), 2);
+  }
+
+  infoRows = static_cast<int>(info.size());
 }
 
 void EpubReaderChapterSelectionActivity::onExit() {
@@ -86,28 +146,24 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
   for (int i = 0; i < windowCount; i++) {
     const int index = clamped + i;
     fui::ListItem item;
-    if (index == 0) {
-      // Full title, author small underneath.
-      windowLabels[i] = epub->getTitle();
-      item.bold = true;
-      item.labelMaxLines = 4;
+    if (index < infoRows) {
+      const InfoRow& row = info[index];
+      item.label = row.label.c_str();
+      if (!row.subtitle.empty()) item.subtitle = row.subtitle.c_str();
+      item.sectionHeading = row.heading;
+      item.bold = row.bold;
+      item.labelMaxLines = row.maxLines;
       item.enabled = false;
-      if (!epub->getAuthor().empty()) item.subtitle = epub->getAuthor().c_str();
-    } else if (index < infoRows) {
-      windowLabels[i] = infoLines[index - 1];
-      item.enabled = false;
-      item.gapBefore = index == 1;
-    } else {
-      const auto tocItem = epub->getTocItem(index - infoRows);
-      std::string indent(tocItem.level > 0 ? (tocItem.level - 1) * 2 : 0, ' ');
-      windowLabels[i] = indent + tocItem.title;
-      if (index == infoRows) {
-        item.sectionHeading = tr(STR_CHAPTERS_HEADING);
-        item.gapBefore = true;
-      }
-      // Selection uses an underline; bold is reserved for titles and headings.
-      if (index - infoRows == currentTocIndex) item.state = fui::StateSelected;
+      item.actionValue = static_cast<int16_t>(index);
+      windowItems[i] = item;
+      continue;
     }
+    const auto tocItem = epub->getTocItem(index - infoRows);
+    std::string indent(tocItem.level > 0 ? (tocItem.level - 1) * 2 : 0, ' ');
+    windowLabels[i] = indent + tocItem.title;
+    if (index == infoRows) item.sectionHeading = tr(STR_CHAPTERS_HEADING);
+    // Selection uses an underline; bold is reserved for titles and headings.
+    if (index - infoRows == currentTocIndex) item.state = fui::StateSelected;
     item.label = windowLabels[i].c_str();
     item.actionValue = static_cast<int16_t>(index);
     windowItems[i] = item;
@@ -115,14 +171,14 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
   windowStart = clamped;
 
   struct PrewarmCtx {
-    const std::string* labels;
+    const fui::ListItem* items;
     int count;
-  } prewarmCtx{windowLabels, windowCount};
+  } prewarmCtx{windowItems, windowCount};
   renderer.prewarmFallbackText(
       uiScaleSpec().bodyFontId,
       [](const void* ctx, uint32_t i) -> const char* {
         const auto* c = static_cast<const PrewarmCtx*>(ctx);
-        return i < static_cast<uint32_t>(c->count) ? c->labels[i].c_str() : nullptr;
+        return i < static_cast<uint32_t>(c->count) ? c->items[i].label : nullptr;
       },
       &prewarmCtx, static_cast<uint32_t>(windowCount));
 }
@@ -190,6 +246,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.labelText.maxLines = 1;  // long chapters stay inline, with ellipsis
   props.subtitleText = screen.theme().smallText;
   props.subtitleText.bold = false;
+  props.subtitleText.maxLines = 3;
   props.headerText = screen.theme().bodyText;
   props.headerText.bold = true;
   props.headerUnderline = false;

@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "activities/UiListActivity.h"
 
@@ -36,8 +37,17 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   int windowCount = 0;
   void refreshTocWindow(int start);
 
-  std::string infoLines[3];
-  int infoRows = 1;
+  // Rows above the chapters: reading, the book, the author, recommendations.
+  struct InfoRow {
+    std::string label;
+    std::string subtitle;
+    const char* heading = nullptr;
+    bool bold = false;
+    uint8_t maxLines = 1;
+  };
+  std::vector<InfoRow> info;
+  int infoRows = 0;
+  void buildInfoRows();
   GfxRenderer::Orientation savedOrientation = GfxRenderer::Orientation::Portrait;
   int listCount() const override { return epub ? infoRows + epub->getTocItemsCount() : 0; }
   void buildScreen(UiScreen& screen) override;
