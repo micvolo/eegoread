@@ -13,7 +13,7 @@
 #include "FsHelpers.h"
 
 namespace {
-constexpr uint8_t BOOK_CACHE_VERSION = 10;  // v10: ignore ambiguous guide text references
+constexpr uint8_t BOOK_CACHE_VERSION = 11;  // v11: TOC titles trimmed of leading/trailing spaces
 constexpr char bookBinFile[] = "/book.bin";
 constexpr char tmpSpineBinFile[] = "/spine.bin.tmp";
 constexpr char tmpTocBinFile[] = "/toc.bin.tmp";
@@ -404,6 +404,45 @@ void BookMetadataCache::createSpineEntry(const std::string& href) {
   spineCount++;
 }
 
+namespace {
+// Length of the whitespace sequence at `s` (ASCII, NBSP, U+2000..U+200B, U+3000), or 0.
+size_t spaceAt(const std::string& s, const size_t i) {
+  const auto c = static_cast<unsigned char>(s[i]);
+  if (c == ' ' || c == '\t' || c == '\n' || c == '\r') return 1;
+  if (c == 0xC2 && i + 1 < s.size() && static_cast<unsigned char>(s[i + 1]) == 0xA0) return 2;
+  if (c == 0xE2 && i + 2 < s.size() && static_cast<unsigned char>(s[i + 1]) == 0x80 &&
+      static_cast<unsigned char>(s[i + 2]) <= 0x8B)
+    return 3;
+  if (c == 0xE3 && i + 2 < s.size() && static_cast<unsigned char>(s[i + 1]) == 0x80 &&
+      static_cast<unsigned char>(s[i + 2]) == 0x80)
+    return 3;
+  return 0;
+}
+
+// TOC titles sometimes start or end with spaces; the list adds its own indent.
+std::string trimTitle(const std::string& title) {
+  size_t start = 0;
+  while (start < title.size()) {
+    const size_t n = spaceAt(title, start);
+    if (!n) break;
+    start += n;
+  }
+  size_t end = start, i = start;
+  while (i < title.size()) {
+    const size_t n = spaceAt(title, i);
+    if (n) {
+      i += n;
+    } else {
+      // Advance one UTF-8 code point; `end` marks the last non-space byte.
+      ++i;
+      while (i < title.size() && (static_cast<unsigned char>(title[i]) & 0xC0) == 0x80) ++i;
+      end = i;
+    }
+  }
+  return title.substr(start, end - start);
+}
+}  // namespace
+
 void BookMetadataCache::createTocEntry(const std::string& title, const std::string& href, const std::string& anchor,
                                        const uint8_t level) {
   if (!buildMode || !tocFile || !spineFile) {
@@ -447,7 +486,7 @@ void BookMetadataCache::createTocEntry(const std::string& title, const std::stri
 
   // Compose the title to NFC at index time so the cache stores precomposed glyphs;
   // device fonts have no combining-mark positioning, so NFD titles render broken.
-  const TocEntry entry(utf8ComposeNfc(title), href, anchor, level, spineIndex);
+  const TocEntry entry(utf8ComposeNfc(trimTitle(title)), href, anchor, level, spineIndex);
   if (passOut) {
     writeTocEntryTo(*passOut, entry);
   } else {

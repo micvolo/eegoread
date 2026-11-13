@@ -20,6 +20,7 @@
 #if __has_include(<GfxRenderer.h>)
 #define FREEINK_HAVE_GFX_RENDERER 1
 #include <GfxRenderer.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <string>
@@ -100,8 +101,9 @@ class GfxRendererTarget final : public DrawTarget {
   }
 
   // Ink from glyph metrics: drawText puts the baseline `ascender` below the
-  // line top, and a glyph's ink starts `top` above the baseline.
-  // ponytail: ASCII only (status labels, clocks); other text keeps the line box.
+  // line top, and a glyph's ink starts `top` above the baseline. Horizontally
+  // the ink starts at the first glyph's left bearing and ends where the last
+  // glyph's bitmap ends (its advance minus the right bearing).
   Rect inkBounds(const FontId font, const char* text, const TextStyle style) const override {
     const Rect lineBox = DrawTarget::inkBounds(font, text, style);
     const int fontId = gfxFont(font);
@@ -110,15 +112,24 @@ class GfxRendererTarget final : public DrawTarget {
     const int ascender = renderer.getFontAscenderSize(fontId);
     int top = lineBox.height;
     int bottom = 0;
-    for (const char* p = text; *p; ++p) {
-      if (static_cast<unsigned char>(*p) >= 0x80) return lineBox;
-      const auto glyph = it->second.getGlyph(static_cast<uint32_t>(*p), fontStyle(style));
+    const EpdGlyph* first = nullptr;
+    const EpdGlyph* last = nullptr;
+    const auto* p = reinterpret_cast<const unsigned char*>(text);
+    while (*p) {
+      const uint32_t cp = utf8NextCodepoint(&p);
+      const auto glyph = it->second.getGlyph(cp, fontStyle(style));
       if (!glyph || glyph->height <= 0) continue;
+      if (!first) first = glyph;
+      last = glyph;
       top = std::min(top, ascender - static_cast<int>(glyph->top));
       bottom = std::max(bottom, ascender - static_cast<int>(glyph->top) + static_cast<int>(glyph->height));
     }
-    if (top >= bottom) return lineBox;
-    return Rect{0, static_cast<int16_t>(top), lineBox.width, static_cast<int16_t>(bottom - top)};
+    if (top >= bottom || !first) return lineBox;
+    const int left = std::max(0, static_cast<int>(first->left));
+    const int rightBearing = fp4::toPixel(last->advanceX) - (last->left + last->width);
+    const int right = std::max(left, lineBox.width - std::max(0, rightBearing));
+    return Rect{static_cast<int16_t>(left), static_cast<int16_t>(top), static_cast<int16_t>(right - left),
+                static_cast<int16_t>(bottom - top)};
   }
 
   void fill(const Rect rect, const Paint paint, const uint8_t radius = 0,

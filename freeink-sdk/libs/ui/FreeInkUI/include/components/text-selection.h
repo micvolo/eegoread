@@ -30,16 +30,26 @@ inline void drawTextUnderline(DrawTarget& target, Rect rect, const char* text, T
     x += (rect.width - width) / 2;
   else if (style.align == TextAlign::Right)
     x += rect.width - width;
-  // Leading spaces may encode hierarchy (for example EPUB subchapters).
-  // Keep their text advance, but don't underline the empty indentation.
+  // The underline spans the visible ink of the words: leading spaces may
+  // encode hierarchy (EPUB subchapters) and keep their advance, and the first
+  // glyph's side bearing is skipped. The indent is measured as drawn (full
+  // minus trimmed text), never as a rounded space width times the count.
   int leadingSpaces = 0;
   while (text[leadingSpaces] == ' ') ++leadingSpaces;
-  const int indent = leadingSpaces > 0
-                         ? clampI16(leadingSpaces * target.measureText(style.font, " ", style).width, 0, width)
-                         : 0;
+  const char* words = text + leadingSpaces;
+  const int indent =
+      leadingSpaces > 0
+          ? target.measureText(style.font, text, style).width - target.measureText(style.font, words, style).width
+          : 0;
+  const Rect ink = target.inkBounds(style.font, words, style);
+  const int left = clampI16(indent + ink.x, 0, width);
+  // `width` is the laid-out width of the words (wrapped or ellipsized; the
+  // layout drops leading spaces), so the line never outruns the drawn text.
+  const int visible = ink.width < width - ink.x ? ink.width : width - ink.x;
+  const int lineWidth = clampI16(visible, 0, rect.width - left);
   const int y = clampI16(rect.y + (rect.height - measured.height) / 2 + measured.height - UNDERLINE_RISE, rect.y,
                          rect.bottom() - UNDERLINE_THICKNESS);
-  target.fill(Rect{static_cast<int16_t>(x + indent), static_cast<int16_t>(y), static_cast<int16_t>(width - indent),
+  target.fill(Rect{static_cast<int16_t>(x + left), static_cast<int16_t>(y), static_cast<int16_t>(lineWidth),
                    UNDERLINE_THICKNESS},
               Paint::solid(Color::Black));
 }
