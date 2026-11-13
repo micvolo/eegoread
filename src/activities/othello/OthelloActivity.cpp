@@ -25,8 +25,7 @@ constexpr othello::Color WHITE = othello::White;
 namespace {
 constexpr const char* SAVE_PATH = "/.crosspoint/othello.bin";
 constexpr const char* SAVE_TMP = "/.crosspoint/othello.tmp";
-constexpr StrId LEVEL_NAMES[] = {StrId::STR_CHESS_EASY, StrId::STR_CHESS_MEDIUM, StrId::STR_CHESS_HARD,
-                                 StrId::STR_CHESS_EXPERT};
+constexpr StrId LEVEL_NAMES[] = {StrId::STR_CHESS_EASY, StrId::STR_CHESS_MEDIUM, StrId::STR_CHESS_HARD};
 
 uint32_t engineClock() { return millis(); }
 void engineYield() {
@@ -103,9 +102,8 @@ void OthelloActivity::openPrompt(const Prompt kind) {
       break;
     }
     case Prompt::Level: {
-      const char* options[] = {I18N.get(LEVEL_NAMES[0]), I18N.get(LEVEL_NAMES[1]), I18N.get(LEVEL_NAMES[2]),
-                               I18N.get(LEVEL_NAMES[3])};
-      popup->show(tr(STR_CHESS_LEVEL), options, 4, game.level(), choose);
+      const char* options[] = {I18N.get(LEVEL_NAMES[0]), I18N.get(LEVEL_NAMES[1]), I18N.get(LEVEL_NAMES[2])};
+      popup->show(tr(STR_CHESS_LEVEL), options, 3, game.level(), choose);
       popup->markCurrentChoice();
       break;
     }

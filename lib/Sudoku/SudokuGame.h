@@ -7,10 +7,10 @@
 // Random Sudoku isomorphisms preserve each template's solution and logical difficulty.
 class SudokuGame {
  public:
-  enum class Difficulty : uint8_t { Easy, Medium, Hard, Expert };
+  enum class Difficulty : uint8_t { Easy, Medium, Hard };
   static constexpr size_t CELL_COUNT = 81;
   static constexpr size_t SAVE_BYTES = 260;
-  void generate(uint32_t seed, Difficulty difficulty = Difficulty::Expert);
+  void generate(uint32_t seed, Difficulty difficulty = Difficulty::Hard);
   Difficulty difficulty() const { return difficulty_; }
   bool select(int cell);
   bool enter(int digit);
@@ -34,7 +34,7 @@ class SudokuGame {
   std::array<uint8_t, CELL_COUNT> values_{};
   std::array<uint16_t, CELL_COUNT> notes_{};
   uint32_t seed_ = 0;
-  Difficulty difficulty_ = Difficulty::Expert;
+  Difficulty difficulty_ = Difficulty::Hard;
   uint8_t selected_ = 0;
   bool notesMode_ = false;
 };

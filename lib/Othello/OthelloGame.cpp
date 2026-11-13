@@ -85,7 +85,18 @@ constexpr int16_t WEIGHTS[64] = {
     100, -20, 10, 5,  5,  10, -20, 100,
 };
 constexpr uint64_t CORNERS = 0x8100000000000081ULL;
+constexpr uint64_t X_C_SQUARES = 0x42C300000000C342ULL;  // squares next to corners
 constexpr int WIN = 100000;
+
+// Squares next to each corner (C, C, X), used to forgive them once the corner is taken.
+constexpr int CORNER_SQ[4] = {0, 7, 56, 63};
+constexpr int NEAR[4][3] = {{1, 8, 9}, {6, 15, 14}, {57, 48, 49}, {62, 55, 54}};
+
+uint64_t frontier(const uint64_t discs, const uint64_t empty) {
+  uint64_t near = 0;
+  for (int dir = 0; dir < 8; ++dir) near |= shift(empty, dir);
+  return discs & near;
+}
 
 struct Search {
   ClockFn clock;
@@ -93,6 +104,9 @@ struct Search {
   uint32_t nodes = 0;
   uint32_t seed;
   uint8_t level;
+  uint32_t deadline = 0;
+  bool timed = false;
+  bool aborted = false;
 
   int evaluate(const Board& b) const {
     const Color me = b.side, them = static_cast<Color>(b.side ^ 1);
@@ -103,7 +117,21 @@ struct Search {
     // Beyond the easiest level, mobility matters: keep options, take the opponent's away.
     Board opp = b;
     opp.side = them;
-    score += 8 * (popcount(b.legalMoves()) - popcount(opp.legalMoves()));
+    const int myMoves = popcount(b.legalMoves()), theirMoves = popcount(opp.legalMoves());
+    if (level == 1) return score + 8 * (myMoves - theirMoves);
+    // Hard: corner-aware square values, mobility and frontier discs.
+    const uint64_t all = b.discs[0] | b.discs[1];
+    for (int c = 0; c < 4; ++c) {
+      if (!(all & (1ULL << CORNER_SQ[c]))) continue;
+      for (const int sq : NEAR[c]) {
+        const int w = -WEIGHTS[sq];  // undo the danger penalty: the corner is settled
+        if (b.discs[me] & (1ULL << sq)) score += w;
+        if (b.discs[them] & (1ULL << sq)) score -= w;
+      }
+    }
+    score += 12 * (myMoves - theirMoves);
+    const uint64_t empty = ~all;
+    score -= 4 * (popcount(frontier(b.discs[me], empty)) - popcount(frontier(b.discs[them], empty)));
     return score;
   }
 
@@ -113,7 +141,11 @@ struct Search {
   }
 
   int negamax(const Board& b, const int depth, int alpha, const int beta, const bool passed) {
-    if ((++nodes & 1023) == 0 && yield) yield();
+    if ((++nodes & 1023) == 0) {
+      if (yield) yield();
+      if (timed && static_cast<int32_t>(clock() - deadline) >= 0) aborted = true;
+    }
+    if (aborted) return 0;
     uint64_t moves = b.legalMoves();
     if (!moves) {
       if (passed) return finalScore(b);
@@ -122,14 +154,15 @@ struct Search {
       return -negamax(next, depth, -beta, -alpha, true);
     }
     if (depth == 0) return evaluate(b);
-    // Corners first for better pruning.
+    // Corners first, squares next to corners last, for better pruning.
     int best = -WIN * 2;
-    for (int pass = 0; pass < 2; ++pass) {
-      uint64_t set = pass == 0 ? moves & CORNERS : moves & ~CORNERS;
-      for (; set; set &= set - 1) {
+    const uint64_t groups[3] = {moves & CORNERS, moves & ~CORNERS & ~X_C_SQUARES, moves & X_C_SQUARES};
+    for (const uint64_t group : groups) {
+      for (uint64_t set = group; set; set &= set - 1) {
         Board next = b;
         next.play(__builtin_ctzll(set));
         const int score = -negamax(next, depth - 1, -beta, -alpha, false);
+        if (aborted) return 0;
         if (score > best) best = score;
         if (score > alpha) alpha = score;
         if (alpha >= beta) return best;
@@ -143,26 +176,65 @@ struct Search {
 int bestMove(const Board& board, const uint8_t level, const uint32_t seed, const ClockFn clock, const YieldFn yield) {
   const uint64_t moves = board.legalMoves();
   if (!moves) return PASS;
-  static constexpr int DEPTH[] = {1, 3, 5, 7};
+  if (popcount(moves) == 1) return __builtin_ctzll(moves);
   Search search{clock, yield, 0, seed, level};
   const int empties = 64 - popcount(board.discs[0] | board.discs[1]);
-  int depth = DEPTH[level < 4 ? level : 3];
-  // Play the endgame perfectly at the higher levels.
-  if (level >= 2 && empties <= (level == 3 ? 10 : 8)) depth = empties;
-  int best = PASS, bestScore = -WIN * 3, rawBest = -WIN * 3;
   uint32_t random = seed | 1;
-  for (uint64_t set = moves; set; set &= set - 1) {
-    const int square = __builtin_ctzll(set);
-    Board next = board;
-    next.play(square);
-    // Moves worse than the best so far only need a bound; the easy level scores all.
-    const int alpha = level == 0 ? -WIN * 3 : rawBest - 1;
-    const int raw = -search.negamax(next, depth - 1, -WIN * 3, -alpha, false);
+  const auto next = [&random] {
     random ^= random << 13;
     random ^= random >> 17;
     random ^= random << 5;
-    // Easy adds noise so it stays beatable; the others break ties at random.
-    const int score = level == 0 ? raw + static_cast<int>(random % 60) : raw * 4 + static_cast<int>(random % 4);
+    return random;
+  };
+
+  if (level >= 2) {
+    // Hard: iterative deepening for up to 10 s; reaching the last empty square
+    // solves the endgame exactly.
+    constexpr uint32_t TIME_MS = 10000;
+    const uint32_t start = clock();
+    search.timed = true;
+    search.deadline = start + TIME_MS;
+    int order[32], count = 0;
+    for (uint64_t set = moves; set; set &= set - 1) order[count++] = __builtin_ctzll(set);
+    int best = order[0];
+    for (int depth = 2; depth <= empties; ++depth) {
+      int iterationBest = -1, iterationScore = -WIN * 3;
+      for (int i = 0; i < count; ++i) {
+        Board after = board;
+        after.play(order[i]);
+        // Later moves only need to prove they beat the best so far.
+        const int score = -search.negamax(after, depth - 1, -WIN * 3, -iterationScore, false);
+        if (search.aborted) break;
+        if (score > iterationScore) {
+          iterationScore = score;
+          iterationBest = i;
+        }
+      }
+      if (search.aborted) break;
+      best = order[iterationBest];
+      // Search the best move first next time.
+      for (int i = iterationBest; i > 0; --i) order[i] = order[i - 1];
+      order[0] = best;
+      if (iterationScore >= WIN || iterationScore <= -WIN) break;  // result already proven
+      if (clock() - start > TIME_MS / 3) break;
+    }
+    return best;
+  }
+
+  static constexpr int DEPTH[] = {1, 4};
+  int depth = DEPTH[level];
+  // Medium plays the last eight squares perfectly.
+  if (level == 1 && empties <= 8) depth = empties;
+  int best = __builtin_ctzll(moves), bestScore = INT32_MIN, rawBest = -WIN * 3;  // lost positions still move
+  for (uint64_t set = moves; set; set &= set - 1) {
+    const int square = __builtin_ctzll(set);
+    Board after = board;
+    after.play(square);
+    // Moves worse than the best so far only need a bound; the easy level scores all.
+    const int alpha = level == 0 ? -WIN * 3 : rawBest - 1;
+    const int raw = -search.negamax(after, depth - 1, -WIN * 3, -alpha, false);
+    // Easy adds noise so it stays beatable; medium breaks ties at random.
+    const int score = level == 0 ? raw + static_cast<int>(next() % 60) : raw * 4 + static_cast<int>(next() % 4);
     if (raw > rawBest) rawBest = raw;
     if (score > bestScore) {
       bestScore = score;
@@ -241,11 +313,11 @@ void OthelloGame::encode(std::array<uint8_t, SAVE_BYTES>& record) const {
 }
 
 bool OthelloGame::decode(const std::array<uint8_t, SAVE_BYTES>& record) {
-  if (memcmp(record.data(), MAGIC, 4) != 0 || record[4] > 1 || record[5] >= LEVELS || record[6] < 1 ||
+  if (memcmp(record.data(), MAGIC, 4) != 0 || record[4] > 1 || record[5] > 3 || record[6] < 1 ||
       record[6] > MAX_PLIES)
     return false;
   mode_ = static_cast<Mode>(record[4]);
-  level_ = record[5];
+  level_ = record[5] < LEVELS ? record[5] : LEVELS - 1;  // four-level saves: expert -> hard
   count_ = record[6];
   for (size_t i = 0; i < count_; ++i) {
     const uint8_t* entry = record.data() + 8 + i * ENTRY_BYTES;

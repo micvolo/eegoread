@@ -32,7 +32,7 @@ int bestMove(const Board& board, uint8_t level, uint32_t seed, ClockFn clock, Yi
 class OthelloGame {
  public:
   enum class Mode : uint8_t { OnePlayer, TwoPlayers };
-  static constexpr int LEVELS = 4;
+  static constexpr int LEVELS = 3;  // easy, medium, hard
   static constexpr size_t MAX_PLIES = 61;  // 60 moves plus the initial position
   static constexpr size_t ENTRY_BYTES = 18;
   static constexpr size_t SAVE_BYTES = 8 + MAX_PLIES * ENTRY_BYTES;

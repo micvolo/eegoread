@@ -11,7 +11,7 @@ class ChessGame {
  public:
   enum class Mode : uint8_t { OnePlayer, TwoPlayers };
   enum class Status : uint8_t { Playing, Checkmate, Stalemate, FiftyMoves, Repetition, Material };
-  static constexpr int LEVELS = 4;
+  static constexpr int LEVELS = 3;  // easy, medium, hard
   static constexpr size_t HISTORY = 101;  // positions since the last capture or pawn move
   static constexpr size_t CHECKSUM_AT = 80;
   static constexpr size_t HISTORY_AT = 84;

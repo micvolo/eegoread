@@ -147,8 +147,9 @@ bool ChessGame::decode(const std::array<uint8_t, SAVE_BYTES>& record) {
   level_ = static_cast<uint8_t>(get(1));
   lastMove_ = static_cast<Move>(get(2));
   historyCount_ = static_cast<uint8_t>(get(1));
-  if (side > 1 || position_.ep > NO_SQUARE || mode > 1 || level_ >= LEVELS || historyCount_ > HISTORY) return false;
+  if (side > 1 || position_.ep > NO_SQUARE || mode > 1 || level_ > 3 || historyCount_ > HISTORY) return false;
   mode_ = static_cast<Mode>(mode);
+  if (level_ >= LEVELS) level_ = LEVELS - 1;  // saves from the four-level era: expert -> hard
   at = HISTORY_AT;
   for (auto& entry : history_) {
     entry = get(4);

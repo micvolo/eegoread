@@ -19,8 +19,7 @@
 namespace fui = freeink::ui;
 namespace {
 constexpr const char* SAVE_PATHS[] = {"/.crosspoint/sudoku.bin", "/.crosspoint/sudoku.bak"};
-constexpr StrId LEVEL_NAMES[] = {StrId::STR_CHESS_EASY, StrId::STR_CHESS_MEDIUM, StrId::STR_CHESS_HARD,
-                                 StrId::STR_CHESS_EXPERT};
+constexpr StrId LEVEL_NAMES[] = {StrId::STR_CHESS_EASY, StrId::STR_CHESS_MEDIUM, StrId::STR_CHESS_HARD};
 }  // namespace
 
 void SudokuActivity::onEnter() {
@@ -98,10 +97,9 @@ void SudokuActivity::requestNewGame() {
     LOG_ERR("SUD", "OOM: new-game popup");
     return;
   }
-  const char* options[] = {I18N.get(LEVEL_NAMES[0]), I18N.get(LEVEL_NAMES[1]), I18N.get(LEVEL_NAMES[2]),
-                           I18N.get(LEVEL_NAMES[3])};
-  newPopup->show(tr(STR_CHESS_LEVEL), options, 4, static_cast<int>(game.difficulty()), [this](int choice) {
-    if (choice >= 0 && choice < 4) freshGame(static_cast<SudokuGame::Difficulty>(choice));
+  const char* options[] = {I18N.get(LEVEL_NAMES[0]), I18N.get(LEVEL_NAMES[1]), I18N.get(LEVEL_NAMES[2])};
+  newPopup->show(tr(STR_CHESS_LEVEL), options, 3, static_cast<int>(game.difficulty()), [this](int choice) {
+    if (choice >= 0 && choice < 3) freshGame(static_cast<SudokuGame::Difficulty>(choice));
   });
   newPopup->markCurrentChoice();
   app.clearTapFlash();

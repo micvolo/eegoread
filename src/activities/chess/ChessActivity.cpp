@@ -28,8 +28,7 @@ constexpr const char* SAVE_TMP = "/.crosspoint/chess.tmp";
 // Print-diagram hatching for dark squares: 1 px diagonals every 4 px.
 constexpr uint8_t HATCH[] = {0x80, 0x40, 0x20, 0x10};
 constexpr fui::BitmapRef HATCH_BITMAP{HATCH, 4, 4, fui::BitmapFormat::BW1, true};
-constexpr StrId LEVEL_NAMES[] = {StrId::STR_CHESS_EASY, StrId::STR_CHESS_MEDIUM, StrId::STR_CHESS_HARD,
-                                 StrId::STR_CHESS_EXPERT};
+constexpr StrId LEVEL_NAMES[] = {StrId::STR_CHESS_EASY, StrId::STR_CHESS_MEDIUM, StrId::STR_CHESS_HARD};
 constexpr Kind PROMOTIONS[] = {Queen, Rook, Bishop, Knight};
 
 uint32_t engineClock() { return millis(); }
@@ -108,9 +107,8 @@ void ChessActivity::openPrompt(const Prompt kind) {
       break;
     }
     case Prompt::Level: {
-      const char* options[] = {I18N.get(LEVEL_NAMES[0]), I18N.get(LEVEL_NAMES[1]), I18N.get(LEVEL_NAMES[2]),
-                               I18N.get(LEVEL_NAMES[3])};
-      popup->show(tr(STR_CHESS_LEVEL), options, 4, game.level(), choose);
+      const char* options[] = {I18N.get(LEVEL_NAMES[0]), I18N.get(LEVEL_NAMES[1]), I18N.get(LEVEL_NAMES[2])};
+      popup->show(tr(STR_CHESS_LEVEL), options, 3, game.level(), choose);
       popup->markCurrentChoice();
       break;
     }
