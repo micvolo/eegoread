@@ -73,7 +73,7 @@ class LibraryListActivity final : public UiTabListActivity {
   bool rebuildIndex();
 
   // Input
-  void openSelectedBook();
+  void openBookAt(int entry);
   void openSearch();
   // Shared tail of row activation and the options menu's Open entry.
   void openBookByPath(const std::string& path);

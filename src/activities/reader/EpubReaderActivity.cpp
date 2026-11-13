@@ -55,6 +55,7 @@
 #include "activities/settings/TextSettingsActivity.h"
 #include "clippings/ClippingText.h"
 #include "clippings/ClippingsManager.h"
+#include "components/HomeCoverCache.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookmarkUtil.h"
@@ -274,6 +275,10 @@ bool EpubReaderActivity::loadBook() {
   });
 
   epub->setupCacheDir();
+
+  // Build once using the metadata already loaded above, never on Home entry.
+  // Missing/unsupported artwork is non-fatal; Home has a text placeholder.
+  epub->generateThumbBmp(HomeCoverCache::THUMB_HEIGHT);
 
   HalFile f;
   if (Storage.openFileForRead("ERS", epub->getCachePath() + "/progress.bin", f)) {

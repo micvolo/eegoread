@@ -46,8 +46,8 @@ struct OptionDialogProps {
   // Stack options vertically (one per row) instead of in one bottom row;
   // better for narrow portrait panels or more than three options.
   bool verticalOptions = false;
-  // Plain options with a leading dash instead of a filled selection.
-  bool selectionMarker = false;
+  // Plain options with an underlined choice instead of a filled selection.
+  bool selectionMarker = true;
   // Vertical option grids; zero keeps the original single-column layout.
   uint8_t columns = 0;
   // Vertical options only: show visibleOptions of them, starting at
@@ -76,12 +76,6 @@ inline uint8_t optionDialogFirstShown(const OptionDialogProps& props) {
   return props.firstOption < last ? props.firstOption : last;
 }
 
-// Stacked options with the em dash read like a list; the text slots start at
-// the labels, after the reserved dash gutter.
-inline int16_t optionDialogTextInset(const OptionDialogProps& props) {
-  return props.selectionMarker && props.verticalOptions ? EM_DASH_ADVANCE : 0;
-}
-
 // One-line-tall rect at y for a wrapped text slot, narrowed to balance the
 // lines and kept on the slot's alignment edge (or center).
 inline Rect balancedTextRect(const DrawTarget& target, const Rect area, const int16_t y, const char* text,
@@ -101,8 +95,7 @@ inline Rect balancedTextRect(const DrawTarget& target, const Rect area, const in
 //   const int16_t h = optionDialogHeight(ui.target(), props, 340);
 //   optionDialog(ui, centeredRect(ui.safeRect(), {340, h}), props);
 inline int16_t optionDialogHeight(const DrawTarget& target, const OptionDialogProps& props, const int16_t width) {
-  const int16_t contentW =
-      static_cast<int16_t>(width - props.padding.left - props.padding.right - optionDialogTextInset(props));
+  const int16_t contentW = static_cast<int16_t>(width - props.padding.left - props.padding.right);
   int16_t height = static_cast<int16_t>(props.padding.top + props.padding.bottom);
   if (props.title) {
     // Honors titleText.maxLines (default 1), so long captions can opt in to
@@ -149,9 +142,7 @@ Rect optionDialog(Frame<MaxInteractions>& frame, Rect rect, const OptionDialogPr
   }
 
   Rect content = rect.inset(props.padding);
-  const int16_t textInset = optionDialogTextInset(props);
-  const Rect textArea{static_cast<int16_t>(content.x + textInset), content.y,
-                      static_cast<int16_t>(content.width - textInset), content.height};
+ const Rect textArea = content;
   int16_t cursorY = content.y;
   if (props.title) {
     // Same one-pass wrap-and-draw as the headline below, so the height
@@ -267,23 +258,14 @@ Rect optionDialog(Frame<MaxInteractions>& frame, Rect rect, const OptionDialogPr
     bp.state = option.state;
     bp.text = props.buttonText;
     bp.styles = props.buttonStyles;
-    // Selection marks follow docs/brand-manual.md: focus is the em dash,
-    // the active choice is a bold, underlined label. They are independent.
-    const bool activeChoice = hasState(option.state, StateSelected) || hasState(option.state, StateActive) ||
-                              hasState(option.state, StateChecked);
+    // Every marked option keeps normal text and background; only underline
+    // distinguishes the current value or focused action.
     const bool listStyle = props.selectionMarker && props.verticalOptions;
     if (props.selectionMarker) {
       bp.styles = StyleSet{};
       bp.styles.explicitlySet = true;
       if (listStyle) {
-        // Stacked options read like a list: left-aligned labels after the
-        // reserved dash gutter, so focus never moves the text.
-        bp.padding.left = EM_DASH_ADVANCE;
         bp.text.align = TextAlign::Left;
-      } else if (optionRect.width >= EM_DASH_WIDTH + 60) {
-        // Reserve the marker only when the option has room; compact steppers
-        // retain their full text area.
-        bp.padding.left = static_cast<int16_t>(EM_DASH_WIDTH + 10);
       }
     }
     bp.minTouchSize = frame.device().minTouchSize;
@@ -299,19 +281,13 @@ Rect optionDialog(Frame<MaxInteractions>& frame, Rect rect, const OptionDialogPr
     if (hasState(state, StateDisabled)) continue;
     const int textX = optionRect.x + bp.padding.left;
     const int textW = std::max<int>(0, optionRect.width - bp.padding.left - bp.padding.right);
-    if (listStyle && activeChoice) {
+    if (hasState(state, StateSelected) || hasState(state, StateActive) || hasState(state, StateChecked) ||
+        hasState(state, StateFocused)) {
+      auto textStyle = bp.text;
+      if (!listStyle) textStyle.align = TextAlign::Center;
       drawTextUnderline(frame.target(),
                         Rect{static_cast<int16_t>(textX), optionRect.y, static_cast<int16_t>(textW), optionRect.height},
-                        option.label, bp.text);
-    }
-    if (hasState(state, StateFocused) || (!listStyle && activeChoice)) {
-      int labelX = textX;
-      if (!listStyle) {
-        const int labelWidth = std::min<int>(
-            frame.target().measureText(bp.text.font, option.label ? option.label : "", bp.text).width, textW);
-        labelX += (textW - labelWidth) / 2;
-      }
-      drawEmDashBefore(frame.target(), labelX, optionRect.y + optionRect.height / 2);
+                        option.label, textStyle);
     }
   }
   return contentBand;

@@ -6,7 +6,6 @@
 #include <array>
 #include <atomic>
 
-#include "SudokuInput.h"
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
 #include "components/UiAppHost.h"
@@ -20,13 +19,10 @@ class SudokuActivity final : public Activity, private UiAppHost {
   void prepareForSleep() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool acceptsRemoteInput() const override { return routingReady(); }
-  bool usesNumberButtons() const override { return true; }
 
  private:
   enum Action : freeink::ui::ActionId { Cell = 1, Digit, Notes, New };
   SudokuGame game;
-  SudokuInput input;
   std::unique_ptr<OptionPopup> newPopup;
   SudokuGame loadCandidate;
   SudokuSaveSlots saveSlots;

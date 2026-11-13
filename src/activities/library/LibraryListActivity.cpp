@@ -194,20 +194,21 @@ void LibraryListActivity::refreshOverlap() {
   std::sort(overlapRows, overlapRows + overlapCount);
 }
 
-void LibraryListActivity::openSelectedBook() {
+void LibraryListActivity::openBookAt(const int entry) {
+  if (entry < 0 || entry >= bookRowCount()) return;
   std::string path;
-  if (selectedEntry() < pinnedCount()) {
+  if (entry < pinnedCount()) {
     const auto& books = RECENT_BOOKS.getBooks();
-    if (selectedEntry() >= static_cast<int>(books.size())) return;
-    path = books[static_cast<size_t>(selectedEntry())].path;
+    if (entry >= static_cast<int>(books.size())) return;
+    path = books[static_cast<size_t>(entry)].path;
   } else {
     if (!index.isOpen()) return;
-    const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(selectedEntry())));
+    const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(entry)));
     if (ordinal == 0xFFFF) return;
 
     library::ClixRecord record{};
     if (!index.readRecord(ordinal, record) || !index.readPath(record, path)) {
-      LOG_ERR("LIB", "cannot resolve path for row %d", selectedEntry());
+      LOG_ERR("LIB", "cannot resolve path for row %d", entry);
       return;
     }
   }
@@ -228,7 +229,7 @@ void LibraryListActivity::activateIndex(const int index) {
   if (groupsCollapsed) {
     expandGroup(index);
   } else {
-    openSelectedBook();
+    openBookAt(index);
   }
 }
 

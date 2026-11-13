@@ -76,7 +76,7 @@ inline void buildSliderDialogScreen(UiAppHost::UiScreen& screen, freeink::ui::Gf
   props.title = spec.title;
   props.headline = spec.readout;
   props.options = touch ? options : nullptr;
-  props.selectionMarker = false;
+  props.selectionMarker = true;
   props.optionCount = touch ? 3 : 0;
   props.inputMask = fui::InputTouch;
   props.titleText = theme.smallText;

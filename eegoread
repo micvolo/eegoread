@@ -54,11 +54,6 @@ case "$command_name" in
     fi
     exec sim/build/eegoread-sim "${sim_args[@]}"
     ;;
-  test)
-    cmake -S test -B build/test "$@"
-    cmake --build build/test --parallel 8
-    ctest --test-dir build/test --output-on-failure --parallel 8
-    ;;
   help|--help|-h)
     cat <<'HELP'
 eegoread — EEGO A4
@@ -67,7 +62,6 @@ eegoread — EEGO A4
   ./eegoread flash                  Compile and install over USB with PlatformIO
   ./eegoread sim [--no-open]         Run the same UI at http://localhost:8765
                  [--port N] [--sd DIRECTORY]
-  ./eegoread test                   Build and run host tests
 
 First setup: python3 -m venv .venv
              .venv/bin/pip install -r requirements.txt

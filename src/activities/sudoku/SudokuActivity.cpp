@@ -89,7 +89,6 @@ void SudokuActivity::freshGame(const SudokuGame::Difficulty difficulty) {
   uint32_t seed = esp_random() ^ micros();
   if (seed == game.seed()) seed ^= 0x9e3779b9u;
   game.generate(seed, difficulty);
-  input.clear();
   dirty = true;
 }
 void SudokuActivity::requestNewGame() {
@@ -112,10 +111,10 @@ void SudokuActivity::requestNewGame() {
 void SudokuActivity::activate(const Action action, const int value) {
   switch (action) {
     case Cell:
-      dirty = input.tapCell(game, value) || dirty;
+      dirty = game.select(value) || dirty;
       break;
     case Digit:
-      dirty = input.tapDigit(game, value) || dirty;
+      dirty = game.enter(value) || dirty;
       break;
     case Notes:
       game.toggleNotes();
@@ -141,7 +140,7 @@ void SudokuActivity::loop() {
   {
     RenderLock lock;
     if (!routingReady()) return;
-    const auto touch = routeTouch(mappedInput, true);
+    const auto touch = routeTouch(mappedInput);
     app.clearTapFlash();
     if (touch) {
       action = static_cast<Action>(touch.event.action);
@@ -149,20 +148,6 @@ void SudokuActivity::loop() {
       if (action == Cell) {
         value = sudokuCellAt(grid, touch.snap.touchX, touch.snap.touchY);
       }
-      if (action == Digit && touch.event.longPress) {
-        input.holdDigit(value);
-        action = Cell;
-        value = -1;
-      }
-      changed = true;
-    }
-    const auto next = MappedInputManager::Button::NavNext;
-    const auto previous = MappedInputManager::Button::NavPrevious;
-    if (mappedInput.wasReleased(next)) {
-      input.step(1);
-      changed = true;
-    } else if (mappedInput.wasReleased(previous)) {
-      input.step(-1);
       changed = true;
     }
     if (changed && action != New) activate(action, value);
@@ -327,9 +312,8 @@ void SudokuActivity::buildScreen(UiScreen& screen) {
                         static_cast<int16_t>(right - x), static_cast<int16_t>(layout.keyHeight)};
     auto digitStyle = screen.theme().bodyText;
     digitStyle.align = fui::TextAlign::Center;
-    digitStyle.bold = input.digit() == i + 1;
+    digitStyle.bold = false;
     screen.target().text(key, text, digitStyle);
-    if (input.digit() == i + 1) fui::drawTextUnderline(screen.target(), key, text, digitStyle);
-    screen.frame().hit(key, Digit, i + 1, fui::InputTouch | fui::InputLongPress);
+    screen.frame().hit(key, Digit, i + 1, fui::InputTouch);
   }
 }

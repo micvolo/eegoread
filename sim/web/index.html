@@ -40,7 +40,7 @@
       <img id="screen" alt="EEGO A4 screen" draggable="false">
       <div id="touchdot"></div>
     </div>
-    <button class="home-key" id="home" title="Home key (tap = back, hold = home)"></button>
+    <button class="home-key" id="home" title="Home (pressione breve)" aria-label="Home"></button>
   </div>
 
   <div class="side">
@@ -57,8 +57,7 @@
         <kbd>↓</kbd><span>Giù (pagina successiva)</span>
         <kbd>Invio</kbd><span>Power breve (conferma)</span>
         <kbd>S</kbd><span>Power tenuto (sospensione / risveglio)</span>
-        <kbd>Esc</kbd><span>Tasto Home: tocco (indietro)</span>
-        <kbd>H</kbd><span>Tasto Home: tenuto (home)</span>
+        <kbd>Esc / H</kbd><span>Home (pressione breve)</span>
       </div>
       <p class="small">Sullo schermo: clic = tocco, trascina = swipe, tieni premuto = pressione lunga. I pulsanti a lato restano premuti finché tieni premuto il mouse.</p>
     </div>
@@ -196,7 +195,7 @@ const keyMap = { ArrowUp: 'up', ArrowLeft: 'up', PageUp: 'up', ArrowDown: 'down'
 document.addEventListener('keydown', ev => {
   if (ev.target.tagName === 'SELECT' || ev.metaKey || ev.ctrlKey) return;
   if (ev.key === 's' || ev.key === 'S') { if (!ev.repeat) send('hold power 1200'); ev.preventDefault(); return; }
-  if (ev.key === 'h' || ev.key === 'H') { if (!ev.repeat) send('hold home 900'); ev.preventDefault(); return; }
+  if (ev.key === 'h' || ev.key === 'H') { if (!ev.repeat) send('press home'); ev.preventDefault(); return; }
   const k = keyMap[ev.key];
   if (!k) return;
   ev.preventDefault();

@@ -13,18 +13,14 @@ and device-specific tests are not bundled. Shared SDK interfaces still retain
 some legacy enum names, capability guards and no-op compatibility queries;
 these are not selectable hardware targets.
 
-Focused hardware-independent checks:
+Develop the interface with the real application in the host simulator:
 
 ```sh
-sh freeink-sdk/libs/hardware/BoardConfig/test/host/run_eego.sh
-sh freeink-sdk/libs/hardware/InputManager/test/host/run_eego.sh
-sh freeink-sdk/libs/hardware/BatteryMonitor/test/host/run_eego.sh
-python3 freeink-sdk/libs/display/FreeInkDisplay/test/host/run_uc8279c_a4.py
-python3 freeink-sdk/libs/display/FreeInkDisplay/test/host/run_bus.py
-python3 freeink-sdk/libs/hardware/BoardConfig/test/host/run_serial.py
-sh freeink-sdk/libs/hardware/InputManager/test/host/run.sh
-sh freeink-sdk/libs/ui/FreeInkUI/test/host/run.sh
+./eegoread sim
 ```
 
-Use `./eegoread test` for the application host suite. Host checks cannot verify
-physical display refresh, USB flashing or sleep/wake behavior on the device.
+The simulator shares the firmware's screens, fonts and touch routing, not a
+separate UI mockup. Use a disposable SD directory with `--sd DIRECTORY` when
+trying file operations. The former automated test suites have been removed.
+Validate compilation with `./eegoread build`; physical display refresh, memory
+limits, USB flashing and sleep/wake still need checks on the device.

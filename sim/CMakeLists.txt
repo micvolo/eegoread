@@ -14,7 +14,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(SDK ${ROOT}/freeink-sdk/libs)
-set(LIBDEPS ${ROOT}/.pio/libdeps/eego_a4)
+set(LIBDEPS ${ROOT}/.pio/libdeps/eego_a4 CACHE PATH "Pinned PlatformIO libraries for the host simulator")
 set(SIM ${CMAKE_CURRENT_SOURCE_DIR})
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -38,7 +38,6 @@ file(GLOB_RECURSE LIB_SOURCES CONFIGURE_DEPENDS ${ROOT}/lib/*.cpp ${ROOT}/lib/*.
 list(APPEND LIB_SOURCES ${ROOT}/lib/I18n/I18nStrings.cpp)
 list(REMOVE_DUPLICATES LIB_SOURCES)
 list(FILTER LIB_SOURCES EXCLUDE REGEX "/lib/hal/")
-list(FILTER LIB_SOURCES EXCLUDE REGEX "/test/")
 list(FILTER LIB_SOURCES EXCLUDE REGEX "/scripts/")
 list(FILTER LIB_SOURCES EXCLUDE REGEX "/lib/miniz/third_party/")  # #included by miniz_impl.c
 # expat: only the three translation units (the rest are #included).

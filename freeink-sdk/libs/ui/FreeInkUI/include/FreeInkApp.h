@@ -264,7 +264,8 @@ class Screen {
         case SelectionStyle::EmDash:
           styles.selected = styles.normal;  // the marker shows the selection
           styles.focused = styles.active = styles.normal;
-          themed.underlineActive = theme_.listSelectionStyle == SelectionStyle::EmDash;
+          themed.underlineActive = theme_.listSelectionStyle == SelectionStyle::EmDash ||
+                                   theme_.listSelectionStyle == SelectionStyle::Underline;
           if (themed.selectionMarker == SelectionMarker::None) {
             themed.selectionMarker = theme_.listSelectionStyle == SelectionStyle::Underline ? SelectionMarker::Underline
                                      : theme_.listSelectionStyle == SelectionStyle::EmDash  ? SelectionMarker::EmDash

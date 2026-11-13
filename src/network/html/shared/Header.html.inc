@@ -1,15 +1,7 @@
 <header class="brand">
   <div class="brand-inner">
     <h1>
-      <a class="brand-link" href="/"
-        ><img
-          class="brand-logo"
-          src="/assets/eegoread-icon.svg"
-          alt=""
-          width="32"
-          height="32"
-        />Eegoread <span class="brand-reader">Reader</span></a
-      >
+      <a class="brand-link" href="/">Eegoread <span class="brand-reader">Reader</span></a>
     </h1>
     <nav class="nav-links desktop-nav">
       <a href="/">Home</a>

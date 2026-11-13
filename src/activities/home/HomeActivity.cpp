@@ -1,11 +1,8 @@
 #include "HomeActivity.h"
 
-#include <Epub.h>
-#include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
 #include <I18n.h>
-#include <Memory.h>
 
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
@@ -14,6 +11,7 @@
 namespace fui = freeink::ui;
 
 void HomeActivity::onEnter() {
+  coverCache.invalidate();
   continuePath.clear();
   for (const auto& book : RECENT_BOOKS.getBooks()) {
     if (!RecentBooksStore::isMissing(book)) {
@@ -40,13 +38,16 @@ void HomeActivity::onEnter() {
   rows[libraryIndex + 3].label = tr(STR_CHESS);
   rows[libraryIndex + 3].actionValue = libraryIndex + 3;
   coverPath.clear();
-  coverHeight = std::min(480, renderer.getScreenHeight() * 2 / 3);
+  coverHeight = HomeCoverCache::THUMB_HEIGHT;
   if (hasContinue) {
     coverPath = UITheme::getCoverThumbPath(currentBook.coverBmpPath, coverHeight);
-    if (!Storage.exists(coverPath.c_str()) && FsHelpers::hasReflowableBookExtension(continuePath)) {
-      auto epub = makeUniqueNoThrow<Epub>(continuePath, "/.crosspoint");
-      if (epub && epub->generateThumbBmpFromSource(coverHeight)) coverPath = epub->getThumbBmpPath(coverHeight);
+    // Home only reads ready artwork; EPUB parsing and image conversion belong
+    // to book loading. Reuse old artwork until this book is opened again.
+    if (!coverPath.empty() && !Storage.exists(coverPath.c_str())) {
+      coverPath = UITheme::getCoverThumbPath(currentBook.coverBmpPath, 480);
+      if (!Storage.exists(coverPath.c_str())) coverPath.clear();
     }
+    if (!coverPath.empty()) coverCache.begin();
   }
   UiListActivity::onEnter();
 }
@@ -63,16 +64,14 @@ void HomeActivity::buildScreen(UiScreen& screen) {
   props.count = listCount();
   props.action = ACTION_ROW;
   const auto& theme = screen.theme();
-  const int padding = screen.device().hasTouch ? theme.listTouchRowPaddingY : theme.listRowPaddingY;
+  const int touchHeight = screen.device().hasTouch
+                              ? std::max<int>(theme.minTouchSize, screen.device().minTouchSize)
+                              : theme.listMinRowHeight;
   props.rowHeight = static_cast<int16_t>(std::max<int>(
-      theme.listMinRowHeight, screen.target().lineHeight(theme.bodyText.font) + 2 * std::max(0, padding)));
-  props.rowGap = theme.spaceSm;
-  if (screen.device().hasTouch) {
-    props.rowHeight = static_cast<int16_t>(std::max<int>(
-        props.rowHeight,
-        std::max<int>(theme.listTouchMinRowHeight, std::max<int>(screen.device().minTouchSize, theme.minTouchSize))));
-    props.rowGap = std::max<int>(props.rowGap, theme.listTouchRowGap);
-  }
+      screen.target().lineHeight(theme.bodyText.font), touchHeight));
+  props.rowGap = 0;
+  props.rowPaddingY = 0;
+  props.sectionGap = static_cast<int16_t>(theme.spaceLg * 3 / 2);
   props.labelText = theme.bodyText;
   props.labelText.bold = false;
   props.labelText.align = fui::TextAlign::Left;
@@ -83,17 +82,13 @@ void HomeActivity::buildScreen(UiScreen& screen) {
   props.subtitleText.align = fui::TextAlign::Left;
   props.subtitleText.maxLines = 1;
   props.centerSingleLine = false;
-  if (!continuePath.empty()) {
+  if (!coverPath.empty()) {
     const auto content = screen.contentRect();
-    const int compactHeight =
-        std::max<int>(screen.target().lineHeight(props.labelText.font),
-                      screen.device().hasTouch ? std::max<int>(theme.minTouchSize, screen.device().minTouchSize)
-                                               : theme.listMinRowHeight);
     const int bookHeight = screen.target().lineHeight(props.labelText.font) +
                            (rows[0].subtitle ? screen.target().lineHeight(props.subtitleText.font) : 0);
     const int menuHeight =
-        props.count * compactHeight + std::max(0, bookHeight - compactHeight) + theme.spaceLg * 3 / 2;  // + book gap
-    const int gap = theme.spaceLg;
+        props.count * props.rowHeight + std::max(0, bookHeight - props.rowHeight) + props.sectionGap;
+    const int gap = theme.spaceSm;
     const int imageHeight =
         std::max(0, std::min<int>(coverHeight, std::min(std::max(0, content.width - 2 * theme.listSidePadding) * 3 / 2,
                                                         content.height - menuHeight - gap)));
@@ -101,21 +96,13 @@ void HomeActivity::buildScreen(UiScreen& screen) {
     const fui::Rect cover{static_cast<int16_t>(artwork.x + (artwork.width - imageHeight * 2 / 3) / 2), artwork.y,
                           static_cast<int16_t>(imageHeight * 2 / 3), static_cast<int16_t>(imageHeight)};
     if (imageHeight > 0) {
-      coverCache.paint(cover, 0, coverPath, true, currentBook.title.empty() ? nullptr : currentBook.title.c_str(),
-                       currentBook.author.empty() ? nullptr : currentBook.author.c_str());
+      // Title and author already appear in the row below, even if artwork fails.
+      coverCache.paint(cover, 0, coverPath, true);
     }
     screen.frame().hit(artwork, ACTION_ROW, 0, fui::InputTouch);
     screen.spacer(theme.spaceSm);
   }
-  // Keep the artwork size above, then compact only the menu beneath it.
-  props.rowGap = 0;
-  props.rowPaddingY = 0;
-  props.rowHeight = static_cast<int16_t>(
-      std::max<int>(screen.target().lineHeight(props.labelText.font),
-                    screen.device().hasTouch ? std::max<int>(theme.minTouchSize, screen.device().minTouchSize)
-                                             : theme.listMinRowHeight));
   props.inputMask = fui::InputTouch;
-  props.sectionGap = static_cast<int16_t>(theme.spaceLg * 3 / 2);
   syncListViewport(screen, props);
   screen.list(props);
 }
@@ -137,6 +124,7 @@ void HomeActivity::activateIndex(int index) {
 }
 
 void HomeActivity::render(RenderLock&& lock) {
+  coverCache.prepare();
   if (cleanInitialRefresh) {
     renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
     cleanInitialRefresh = false;

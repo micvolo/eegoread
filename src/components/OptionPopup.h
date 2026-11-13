@@ -175,7 +175,7 @@ class OptionPopup {
       props.messageText.maxLines = 6;
     }
     props.options = options;
-    props.selectionMarker = false;
+    props.selectionMarker = true;
     props.optionCount = count;
     // One option per row, like a list (brand manual: popups).
     props.verticalOptions = true;
@@ -227,7 +227,7 @@ class OptionPopup {
   bool isActive() const { return active; }
 
   // Value pickers: the index passed to show() is the current value, so mark
-  // it as the active choice (bold, underlined). Call right after show();
+  // it as the active choice (underlined). Call right after show();
   // confirmations skip it and show focus only.
   void markCurrentChoice() { activeChoice = selectedIndex; }
 

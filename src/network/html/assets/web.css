@@ -275,13 +275,6 @@ body.web-ui  {
   display: none;
 }
 
-.brand-logo  {
-  width: 28px;
-  height: 28px;
-  margin-right: 6px;
-  flex-shrink: 0;
-}
-
 .web-ui .nav-links  {
   display: flex;
   flex-wrap: wrap;

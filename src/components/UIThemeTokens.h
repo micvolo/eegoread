@@ -21,7 +21,7 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.listRowRadius = static_cast<uint8_t>(metrics.listRowRadius);
   tokens.listInset = static_cast<int16_t>(metrics.listInset);
   tokens.listSidePadding = static_cast<int16_t>(std::max(28, metrics.listSidePadding));
-  tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
+  tokens.listSelectionStyle = fui::SelectionStyle::Underline;
   tokens.listRow = fui::defaultListRowStyles();
   tokens.listRow.selected = tokens.listRow.focused = tokens.listRow.active = tokens.listRow.normal;
   tokens.listScrollWidth = static_cast<int16_t>(metrics.listScrollWidth);

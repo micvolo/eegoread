@@ -50,7 +50,6 @@
 #include "html/PluginsPageHtml.generated.h"
 #include "html/RunnerPageHtml.generated.h"
 #include "html/SettingsPageHtml.generated.h"
-#include "html/assets/eegoread_iconSvg.generated.h"
 #include "html/assets/iconsSvg.generated.h"
 #include "html/assets/webCss.generated.h"
 #include "html/js/epub_optimizerJs.generated.h"
@@ -234,11 +233,6 @@ void EegoreadWebServer::begin() {
              [this] { sendStaticContent(server.get(), webCss, sizeof(webCss), webCssETag, "text/css"); });
   server->on("/assets/icons.svg", HTTP_GET,
              [this] { sendStaticContent(server.get(), iconsSvg, sizeof(iconsSvg), iconsSvgETag, "image/svg+xml"); });
-  server->on("/assets/eegoread-icon.svg", HTTP_GET, [this] {
-    sendStaticContent(server.get(), eegoread_iconSvg, sizeof(eegoread_iconSvg), eegoread_iconSvgETag,
-                      "image/svg+xml");
-  });
-
   server->on("/api/status", HTTP_GET, [this] { handleStatus(); });
   server->on("/api/files", HTTP_GET, [this] { handleFileListData(); });
   server->on("/download", HTTP_GET, [this] { handleDownload(); });

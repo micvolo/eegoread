@@ -8,7 +8,7 @@
 
 // The radio as the runtime sees it. One implementation is linked into each build:
 // SdkRadio.cpp over the SDK's BleKeyboardHost and a FreeRTOS start task, NoRadio.cpp for
-// builds without BLE, test/FakeRadio.cpp for the tests. Plain functions rather than a class:
+// builds without BLE. Plain functions rather than a class:
 // there is only ever one radio, and the firmware pays no indirection for the seam.
 namespace bleturner::port {
 
