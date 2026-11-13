@@ -128,7 +128,7 @@ bool ChessGame::decode(const std::array<uint8_t, SAVE_BYTES>& record) {
   if (get(4) != MAGIC) return false;
   at = CHECKSUM_AT;
   if (get(4) != recordChecksum(record)) return false;
-  if (record[HASH_VERSION_AT] > HASH_VERSION) return false;
+  if (record[HASH_VERSION_AT] != HASH_VERSION) return false;
   at = 4;
   int kings[2] = {0, 0};
   for (auto& square : position_.board) {
@@ -147,18 +147,12 @@ bool ChessGame::decode(const std::array<uint8_t, SAVE_BYTES>& record) {
   level_ = static_cast<uint8_t>(get(1));
   lastMove_ = static_cast<Move>(get(2));
   historyCount_ = static_cast<uint8_t>(get(1));
-  if (side > 1 || position_.ep > NO_SQUARE || mode > 1 || level_ > 3 || historyCount_ > HISTORY) return false;
+  if (side > 1 || position_.ep > NO_SQUARE || mode > 1 || level_ >= LEVELS || historyCount_ > HISTORY) return false;
   mode_ = static_cast<Mode>(mode);
-  if (level_ >= LEVELS) level_ = LEVELS - 1;  // saves from the four-level era: expert -> hard
   at = HISTORY_AT;
   for (auto& entry : history_) {
     entry = get(4);
     entry |= static_cast<uint64_t>(get(4)) << 32;
-  }
-  if (record[HASH_VERSION_AT] == 0) {
-    // Preserve old games; their repetition keys used a different en passant rule.
-    historyCount_ = 1;
-    history_[0] = position_.hash();
   }
   // The opponent's king must not be capturable.
   return !position_.inCheck(chess::opponent(position_.side));

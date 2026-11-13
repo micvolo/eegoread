@@ -17,6 +17,9 @@ boards matter; keep code paths for them dormant rather than growing them.
 - **Small and fast.** Fixed buffers over allocation in hot paths, PSRAM for
   large data, no new dependencies unless unavoidable. Measure on hardware.
 - **Work on `main`.** Small commits, no feature branches.
+- **No backward compatibility.** Active development: change save formats,
+  settings and APIs freely; old data may simply be discarded. Do not write
+  migration or legacy-format code, and remove it when you meet it.
 
 ## Visual language (branding)
 

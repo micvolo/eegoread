@@ -6,7 +6,7 @@ namespace {
 // Nested clues from Inkala's two "hardest" grids. Difficulty is certified by
 // logical techniques, not clue count: easy = naked singles; medium = hidden
 // singles; hard = Inkala's originals, beyond any simple technique.
-// Keep the hard templates and the randomization order stable for saves.
+// Saves regenerate the grid: changing templates or randomization invalidates them.
 constexpr char PUZZLES[][2][82] = {
     {"100007090030020078009600520005310906010080002600004000300000010240000007097200350",
      "800000000003680000070090200050007000000045700080100030001000068438520010090308450"},
@@ -49,7 +49,6 @@ uint32_t get32(const uint8_t* in) {
 }
 }  // namespace
 
-// Generation order and templates are part of the save format.
 void SudokuGame::generate(const uint32_t seed, const Difficulty difficulty) {
   seed_ = seed;
   difficulty_ = static_cast<uint8_t>(difficulty) <= static_cast<uint8_t>(Difficulty::Hard) ? difficulty : Difficulty::Hard;
@@ -125,15 +124,10 @@ void SudokuGame::encode(std::array<uint8_t, SAVE_BYTES>& record, const uint32_t 
   put32(record.data() + 256, checksum(record.data(), 256));
 }
 bool SudokuGame::decode(const std::array<uint8_t, SAVE_BYTES>& record, uint32_t* revision) {
-  if (record[0] != 'S' || record[1] != 'D' || record[2] < 1 || record[2] > 3 || record[250] >= 81 ||
-      record[251] > (record[2] == 1 ? 1 : record[2] == 2 ? 7 : 5) ||
+  if (record[0] != 'S' || record[1] != 'D' || record[2] != 3 || record[250] >= 81 || record[251] > 5 ||
       get32(record.data() + 256) != checksum(record.data(), 256))
     return false;
-  // Version 1 was expert only; version 2 had four levels (its "hard" grids are gone, expert is now hard).
-  const int level = record[2] == 1 ? 3 : record[251] >> 1;
-  if (record[2] == 2 && level == 2) return false;
-  generate(get32(record.data() + 3),
-           record[2] == 3 ? static_cast<Difficulty>(level) : static_cast<Difficulty>(level == 3 ? 2 : level));
+  generate(get32(record.data() + 3), static_cast<Difficulty>(record[251] >> 1));
   for (int i = 0; i < 81; ++i) {
     const uint8_t value = record[7 + i];
     const uint16_t notes = record[88 + i * 2] | (static_cast<uint16_t>(record[89 + i * 2]) << 8);

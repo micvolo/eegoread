@@ -313,11 +313,11 @@ void OthelloGame::encode(std::array<uint8_t, SAVE_BYTES>& record) const {
 }
 
 bool OthelloGame::decode(const std::array<uint8_t, SAVE_BYTES>& record) {
-  if (memcmp(record.data(), MAGIC, 4) != 0 || record[4] > 1 || record[5] > 3 || record[6] < 1 ||
+  if (memcmp(record.data(), MAGIC, 4) != 0 || record[4] > 1 || record[5] >= LEVELS || record[6] < 1 ||
       record[6] > MAX_PLIES)
     return false;
   mode_ = static_cast<Mode>(record[4]);
-  level_ = record[5] < LEVELS ? record[5] : LEVELS - 1;  // four-level saves: expert -> hard
+  level_ = record[5];
   count_ = record[6];
   for (size_t i = 0; i < count_; ++i) {
     const uint8_t* entry = record.data() + 8 + i * ENTRY_BYTES;
