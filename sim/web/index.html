@@ -3,16 +3,16 @@
 <title>EEGO A4</title>
 <style>
   body { margin: 0; background: #fff; }
-  /* Device at 3/8 panel size, top-left: hairline frame, keys on its edges. */
-  .dev { position: absolute; top: 8px; left: 8px; padding: 9px 9px 6px; border: 1px solid #000; border-radius: 9px;
-         display: flex; flex-direction: column; align-items: center; gap: 5px; }
-  img { display: block; outline: 1px solid #000; touch-action: none; user-select: none; }
+  /* Device at 0.3 panel scale, always portrait, top-left; keys on its edges. */
+  .dev { position: absolute; top: 6px; left: 6px; padding: 7px 7px 5px; border: 1px solid #000; border-radius: 7px;
+         display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  img { display: block; width: 166px; height: 230px; outline: 1px solid #000; touch-action: none; user-select: none; }
   button { all: unset; cursor: pointer; border: 1px solid #000; background: #fff; }
   button.down { background: #000; }
-  [data-k=home] { width: 20px; height: 3px; border-radius: 3px; }
-  [data-k=power] { position: absolute; top: -5px; right: 26px; width: 18px; height: 3px; border-radius: 2px 2px 0 0; }
-  [data-k=up], [data-k=down] { position: absolute; right: -5px; width: 3px; height: 20px; border-radius: 0 2px 2px 0; }
-  [data-k=up] { top: 48px; } [data-k=down] { top: 72px; }
+  [data-k=home] { width: 16px; height: 3px; border-radius: 2px; }
+  [data-k=power] { position: absolute; top: -5px; right: 20px; width: 14px; height: 3px; border-radius: 2px 2px 0 0; }
+  [data-k=up], [data-k=down] { position: absolute; right: -5px; width: 3px; height: 16px; border-radius: 0 2px 2px 0; }
+  [data-k=up] { top: 38px; } [data-k=down] { top: 58px; }
 </style>
 <div class="dev">
   <button data-k="power" title="power"></button>
@@ -22,24 +22,20 @@
   <button data-k="home" title="home"></button>
 </div>
 <script>
-// Agent-only: panel at 3/8 scale, click = tap, drag = swipe, edge tabs = the 4 keys.
-const W = 768, H = 552, Z = 0.375, img = document.getElementById('s');
-let seq = 0, rot = 1;
+// Agent-only: portrait panel (never rotated), click = tap, drag = swipe, edge tabs = the 4 keys.
+const W = 768, H = 552, img = document.getElementById('s');
+let seq = 0;
 const send = s => fetch('/input', { method: 'POST', body: s }).catch(() => {});
 (async () => {
   for (;;) try {
     const st = await (await fetch(`/wait?seq=${seq}&timeout=20000`)).json();
-    if (st.seq !== seq || st.rot !== rot) {
-      seq = st.seq; rot = st.rot;
-      img.width = (rot % 2 ? H : W) * Z; img.height = (rot % 2 ? W : H) * Z;
-      img.src = `/screen.png?rot=${rot}&s=${seq}`;
-    }
+    if (st.seq !== seq) { seq = st.seq; img.src = `/screen.png?rot=1&s=${seq}`; }
   } catch (e) { await new Promise(r => setTimeout(r, 700)); seq = -1; }
 })();
-const xy = ev => {
+const xy = ev => {  // displayed portrait (u, v) -> panel-native (x, y)
   const r = img.getBoundingClientRect();
-  const u = Math.round((ev.clientX - r.left) / Z), v = Math.round((ev.clientY - r.top) / Z);
-  return [[u, v], [v, H - 1 - u], [W - 1 - u, H - 1 - v], [W - 1 - v, u]][rot].join(' ');
+  const u = Math.round((ev.clientX - r.left) * H / r.width), v = Math.round((ev.clientY - r.top) * W / r.height);
+  return `${v} ${H - 1 - u}`;
 };
 let on = false;
 img.onpointerdown = ev => { ev.preventDefault(); img.setPointerCapture(ev.pointerId); on = true; send(`touchdown ${xy(ev)}`); };
