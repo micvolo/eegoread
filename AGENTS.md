@@ -74,7 +74,11 @@ the notes (order: reading, the book, the author, recommended, chapters).
 3. `scripts/curate_epub.py BOOK.epub NOTES.json --sd /Volumes/EEGOREAD`:
    renames to `Author - Title.epub`, strips Calibre/store junk, writes the
    notes as `<meta name="eegoread:KEY">` and moves the reading position.
-4. Also check cover, language and TOC titles; report fake chapters.
+4. Also check cover, language and TOC titles: drop entries that only repeat
+   the book title (promote their children), report fake chapters.
+5. Copy the result into `books/` (master copy of the SD's `BOOKS`, private
+   repo), then strip macOS junk from the SD (`._*`, `.Spotlight-V100`,
+   `.Trashes`) and eject it.
 
 ## Loop — after every change
 
