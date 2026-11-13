@@ -26,7 +26,8 @@ boards matter; keep code paths for them dormant rather than growing them.
 New sections must look like they were always there:
 
 - Black on white, 1-bit feel; gray only for anti-aliased text and covers.
-- Typography: the bundled Noto Serif UI fonts; hierarchy by size and weight,
+- Typography: Literata everywhere (reader and UI, built in; no other face);
+  hierarchy by size and weight,
   never by boxes or color.
 - Thin hairline rules and generous whitespace instead of frames and cards.
 - Selection = underline of the text (not of indentation/padding), no
