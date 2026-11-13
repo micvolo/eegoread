@@ -34,6 +34,8 @@ struct ListItem {
   bool gapBefore = false;
   // Emphasize this label without changing row interactivity or list-wide bold text.
   bool bold = false;
+  // 0 inherits labelText.maxLines; useful for a wrapped title above single-line rows.
+  uint8_t labelMaxLines = 0;
 };
 
 struct ListNav;
@@ -437,6 +439,7 @@ inline ListRowLayout measureListRow(const DrawTarget& target, AssetResolver* ass
   const int16_t sidePad = props.sidePadding < 0 ? 8 : props.sidePadding;
   TextStyle labelStyle = props.labelText;
   labelStyle.bold = labelStyle.bold || item.bold;  // selection is underline only
+  if (item.labelMaxLines) labelStyle.maxLines = item.labelMaxLines;
   const int16_t labelLh = target.lineHeight(labelStyle.font);
   const BitmapRef icon = item.icon ? item.icon : resolveBitmap(assets, item.iconAsset);
   const int16_t iconSize = icon ? (props.iconSize > 0 ? props.iconSize : icon.width) : 0;
@@ -625,6 +628,7 @@ void list(Frame<MaxInteractions>& frame, Rect rect, const ListProps& props) {
     }
     TextStyle labelStyle = props.labelText;
     labelStyle.bold = labelStyle.bold || item.bold;  // selection is underline only
+    if (item.labelMaxLines) labelStyle.maxLines = item.labelMaxLines;
     const ListRowLayout layout = measureListRow(frame.target(), frame.assets(), rowArea.width, props, item);
     const int16_t itemH = layout.height;
     const int16_t subH = layout.subtitleHeight;

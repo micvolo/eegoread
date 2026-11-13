@@ -43,28 +43,26 @@ void EpubReaderChapterSelectionActivity::onEnter() {
     return;
   }
 
-  // Book facts sit in a fixed block above the list: progress, total pages
-  // and chapter pages on one line.
-  infoLine.clear();
+  // Give each reading metric its own row below the title and author.
+  infoRows = 1;
   if (bookInfo) {
     char part[96];
-    snprintf(part, sizeof(part), "%d%%", bookInfo->progressPercent);
-    infoLine = part;
+    snprintf(part, sizeof(part), tr(STR_BOOK_PROGRESS_PERCENT), bookInfo->progressPercent);
+    infoLines[infoRows++ - 1] = part;
     if (bookInfo->estimatedBookPages > 0) {
-      snprintf(part, sizeof(part), tr(STR_TOTAL_PAGES_SHORT), bookInfo->estimatedBookPages);
-      infoLine += " ";
-      infoLine += part;
+      snprintf(part, sizeof(part), tr(STR_BOOK_ESTIMATED_PAGES), bookInfo->estimatedBookPages);
+      infoLines[infoRows++ - 1] = part;
     }
     if (bookInfo->chapterPages > 0) {
-      snprintf(part, sizeof(part), tr(STR_CHAPTER_PAGES_SHORT), bookInfo->currentPage, bookInfo->chapterPages);
-      infoLine += " - ";
-      infoLine += part;
+      snprintf(part, sizeof(part), tr(STR_CHAPTER_PAGE_POSITION), bookInfo->currentPage, bookInfo->chapterPages);
+      infoLines[infoRows++ - 1] = part;
     }
   }
-  // Title (with author) and the stats line scroll with the chapters.
-  infoRows = infoLine.empty() ? 1 : 2;
-  nav.selected = infoRows + currentTocIndex;
-  nav.top = 0;
+  // Title, author and metrics all scroll with the chapters.
+  // Initial viewport follows the book details, never the chapter being read.
+  // Current-chapter emphasis is independent of the navigation selection.
+  nav.reset();
+  windowStart = -1;
 }
 
 void EpubReaderChapterSelectionActivity::onExit() {
@@ -92,13 +90,13 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
       // Full title, author small underneath.
       windowLabels[i] = epub->getTitle();
       item.bold = true;
+      item.labelMaxLines = 4;
       item.enabled = false;
       if (!epub->getAuthor().empty()) item.subtitle = epub->getAuthor().c_str();
     } else if (index < infoRows) {
-      // Stats in the small font so they stay on one line.
-      windowLabels[i].clear();
-      item.subtitle = infoLine.c_str();
+      windowLabels[i] = infoLines[index - 1];
       item.enabled = false;
+      item.gapBefore = index == 1;
     } else {
       const auto tocItem = epub->getTocItem(index - infoRows);
       std::string indent(tocItem.level > 0 ? (tocItem.level - 1) * 2 : 0, ' ');
@@ -107,8 +105,8 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
         item.sectionHeading = tr(STR_CHAPTERS_HEADING);
         item.gapBefore = true;
       }
-      // The chapter being read is underlined (no fill, no bold).
-      if (index - infoRows == currentTocIndex) item.state = fui::StateSelected;
+      // Quiet emphasis, without an underline that looks like a row divider.
+      item.bold = index - infoRows == currentTocIndex;
     }
     item.label = windowLabels[i].c_str();
     item.actionValue = static_cast<int16_t>(index);
@@ -189,17 +187,18 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.labelText = screen.theme().bodyText;
   props.labelText.bold = false;
-  props.labelText.maxLines = 4;  // the full book title wraps
+  props.labelText.maxLines = 1;  // long chapters stay inline, with ellipsis
   props.subtitleText = screen.theme().smallText;
   props.subtitleText.bold = false;
   props.headerText = screen.theme().bodyText;
   props.headerText.bold = true;
   props.headerUnderline = false;
-  props.sectionGap = static_cast<int16_t>(screen.theme().spaceLg * 2);
-  // Selection is an underline only: plain rows, no inverted fill.
+  props.sectionGap = screen.theme().spaceLg;
+  props.rowGap = screen.theme().spaceSm;
+  // Plain rows: the current chapter is bold, not underlined or inverted.
   props.rowStyles = fui::defaultListRowStyles();
   props.rowStyles.selected = props.rowStyles.focused = props.rowStyles.active = props.rowStyles.normal;
-  props.underlineActive = true;
+  props.underlineActive = false;
   // Rows align with the title and the Chapters heading: no marker gutter.
   props.sidePadding = screen.theme().headerSidePadding;
   props.rowInset = 0;

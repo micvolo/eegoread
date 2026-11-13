@@ -36,7 +36,7 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   int windowCount = 0;
   void refreshTocWindow(int start);
 
-  std::string infoLine;
+  std::string infoLines[3];
   int infoRows = 1;
   GfxRenderer::Orientation savedOrientation = GfxRenderer::Orientation::Portrait;
   int listCount() const override { return epub ? infoRows + epub->getTocItemsCount() : 0; }
