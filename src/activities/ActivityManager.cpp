@@ -19,6 +19,7 @@
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
 #include "chess/ChessActivity.h"
+#include "othello/OthelloActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
@@ -298,6 +299,15 @@ void ActivityManager::goToChess() {
   auto activity = makeUniqueNoThrow<ChessActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: Chess activity (%u bytes)", static_cast<unsigned>(sizeof(ChessActivity)));
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
+void ActivityManager::goToOthello() {
+  auto activity = makeUniqueNoThrow<OthelloActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: Othello activity (%u bytes)", static_cast<unsigned>(sizeof(OthelloActivity)));
     return;
   }
   replaceActivity(std::move(activity));

@@ -93,6 +93,7 @@ class ActivityManager {
   void goToLibrary();
   void goToSudoku();
   void goToChess();
+  void goToOthello();
   void goToBrowser();
   void goToPlugins(bool showOpds);
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
