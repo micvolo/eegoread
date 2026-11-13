@@ -30,15 +30,55 @@ def device_hash(path: str) -> int:
     return h ^ (h >> 15)
 
 
+def keep_meta(tag: str) -> bool:
+    """Only the cover pointer and EPUB 3 property metas survive; tool/store junk goes."""
+    name = re.search(r'\bname="([^"]*)"', tag)
+    return name is None or name.group(1) == "cover"
+
+
+def keep_identifier(tag: str) -> bool:
+    """The package's unique identifier (it has an id) and the ISBN."""
+    return 'id="' in tag.split(">")[0] or re.search(r'scheme="ISBN"', tag, re.I) is not None
+
+
 def curate_opf(opf: str, notes: dict) -> str:
-    opf = re.sub(r'\s*<meta name="(calibre|eegoread):[^"]*" content="[^"]*"\s*/>', "", opf)
+    opf = re.sub(r"\s*<!--.*?-->", "", opf, flags=re.S)
+    opf = re.sub(r"\s*<meta\b[^>]*/>", lambda m: m.group(0) if keep_meta(m.group(0)) else "", opf)
+    opf = re.sub(r"\s*<dc:identifier\b[^>]*>[^<]*</dc:identifier>",
+                 lambda m: m.group(0) if keep_identifier(m.group(0)) else "", opf)
     opf = re.sub(r'\s*<dc:contributor[^>]*role="bkp"[^>]*>[^<]*</dc:contributor>', "", opf)
-    opf = re.sub(r'\s*<dc:identifier[^>]*scheme="calibre"[^>]*>[^<]*</dc:identifier>', "", opf)
+    opf = re.sub(r'\s*<dc:date[^>]*event="modification"[^>]*>[^<]*</dc:date>', "", opf)
     opf = re.sub(r"&lt;p&gt;[A-Z]{2,6}\d{5,}&lt;/p&gt;\s*", "", opf)  # store codes in the blurb
     pairs = [(k, v) for k, v in notes.items() if k != "recommended" and v]
     pairs += [("recommended", r) for r in notes.get("recommended", [])]
     meta = "".join(f'\n    <meta name="eegoread:{k}" content="{html.escape(v, quote=True)}"/>' for k, v in pairs)
     return re.sub(r"\s*</(opf:)?metadata>", lambda m: meta + "\n  " + m.group(0).strip(), opf, count=1)
+
+
+def curate_ncx(ncx: bytes, title: str) -> bytes:
+    """Drop TOC entries that only repeat the book title or point at the printed
+    contents page; their children move up one level."""
+    import xml.etree.ElementTree as ET
+    ns = "http://www.daisy.org/z3986/2005/ncx/"
+    ET.register_namespace("", ns)
+    root = ET.fromstring(ncx)
+    redundant = {title.casefold(), "contents", "table of contents", "indice", "sommario"}
+
+    def clean(parent):
+        for i, point in enumerate(list(parent)):
+            if point.tag != f"{{{ns}}}navPoint":
+                continue
+            clean(point)
+            label = point.find(f"{{{ns}}}navLabel/{{{ns}}}text")
+            if label is not None and (label.text or "").strip().casefold() in redundant:
+                at = list(parent).index(point)
+                parent.remove(point)
+                for j, child in enumerate(point.findall(f"{{{ns}}}navPoint")):
+                    parent.insert(at + j, child)
+
+    clean(root.find(f"{{{ns}}}navMap"))
+    ET.indent(root)
+    return ("<?xml version='1.0' encoding='utf-8'?>\n" + ET.tostring(root, encoding="unicode")).encode()
 
 
 def main() -> None:
@@ -65,7 +105,12 @@ def main() -> None:
         for item in src.infolist():
             if item.filename == "mimetype" or os.path.basename(item.filename).startswith("."):
                 continue
-            data = curate_opf(opf, notes).encode() if item.filename == opf_path else src.read(item)
+            if item.filename == opf_path:
+                data = curate_opf(opf, notes).encode()
+            elif item.filename.endswith(".ncx"):
+                data = curate_ncx(src.read(item), title)
+            else:
+                data = src.read(item)
             dst.writestr(item.filename, data, zipfile.ZIP_DEFLATED, 9)
     src.close()
 

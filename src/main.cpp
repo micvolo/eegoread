@@ -942,6 +942,9 @@ void loop() {
         uint8_t* buf = display.getFrameBuffer();
         logSerial.write(buf, bufferSize);
         logSerial.printf("SCREENSHOT_END\n");
+      } else if (cmd == "USBDRIVE") {
+        // Hand the SD card to the host (./eegoread sd); ejecting it restarts.
+        activityManager.goToUsbDrive();
       }
     }
   }

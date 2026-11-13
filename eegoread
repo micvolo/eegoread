@@ -74,6 +74,23 @@ case "$command_name" in
     [[ -n "$port" ]] || { echo 'No device on USB (set EEGO_PORT).' >&2; exit 1; }
     "$HOME/.platformio/penv/bin/python" scripts/serial_log.py "$port" "${1:-0}"
     ;;
+  sd)
+    # Mount the device's SD card on this Mac (USB Drive mode); `sd eject`
+    # unmounts it and the device restarts on its own.
+    vol=/Volumes/EEGOREAD
+    if [[ "${1:-}" == eject ]]; then
+      find "$vol" -name '._*' -delete 2>/dev/null || true
+      rm -rf "$vol/.Spotlight-V100" "$vol/.Trashes" "$vol/.TemporaryItems"
+      sync; diskutil eject "$vol"
+      exit
+    fi
+    [[ -d "$vol" ]] && { echo "$vol"; exit; }
+    port="${EEGO_PORT:-$(ls /dev/cu.usbmodem* 2>/dev/null | head -1 || true)}"
+    [[ -n "$port" ]] || { echo 'No device on USB: wake it with a tap on power.' >&2; exit 1; }
+    "$HOME/.platformio/penv/bin/python" -c 'import serial,sys; s=serial.Serial(sys.argv[1],115200,timeout=1); s.write(b"CMD:USBDRIVE\n"); s.flush(); s.close()' "$port"
+    for _ in $(seq 1 60); do [[ -d "$vol" ]] && { echo "$vol"; exit; }; sleep 0.5; done
+    echo 'SD did not mount within 30 s.' >&2; exit 1
+    ;;
   sim)
     port=8765
     sim_args=(--port "$port")
@@ -103,6 +120,7 @@ eegoread — EEGO A4
   ./eegoread flash --full           Plain PlatformIO build + upload
   ./eegoread size [N]               Flash/RAM report, top N symbols, delta vs last run
   ./eegoread log [SECONDS]          Serial log from the device (default: until Ctrl-C)
+  ./eegoread sd [eject]             Mount the device's SD on this Mac / clean and eject it
   ./eegoread sim [--port N] [--sd DIRECTORY]
                                     Agent-only UI simulator (screenshots)
 

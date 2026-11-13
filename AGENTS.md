@@ -64,22 +64,27 @@ the notes (order: reading, the book, the author, recommended, chapters).
 
 1. Read the OPF and the opening chapters; verify every fact on the web. If a
    fact is not certain, leave it out — never invent.
-2. Write NOTES.json in the book's language:
+2. Write NOTES.json **always in the book's own language** (an English book
+   gets English notes, an Italian book Italian notes — never translate):
    - `year`: first publication of the original; `original`: original title
-     (only if translated); `translator`.
+     (only if translated); `translator` (only if verified).
    - `about`: what to know, no spoilers, ≤ 400 characters.
    - `anecdote`: 1–2 sentences on how the book came to be or was received.
-   - `author-life`: "Place YYYY – Place YYYY"; `author-bio`: ≤ 300 characters.
-   - `recommended`: exactly 3 × `"Title|Author|Why"` (local-edition titles,
-     the why in one short line).
-3. `scripts/curate_epub.py BOOK.epub NOTES.json --sd /Volumes/EEGOREAD`:
-   renames to `Author - Title.epub`, strips Calibre/store junk, writes the
-   notes as `<meta name="eegoread:KEY">` and moves the reading position.
-4. Also check cover, language and TOC titles: drop entries that only repeat
-   the book title (promote their children), report fake chapters.
+   - `author-life`: "Place YYYY – Place YYYY" (living: "Born Place, YYYY");
+     `author-bio`: ≤ 300 characters.
+   - `recommended`: exactly 3 × `"Title|Author|Why"` (titles as published in
+     that language, the why in one short line).
+3. `scripts/curate_epub.py BOOK.epub NOTES.json`: renames to
+   `Author - Title.epub`; keeps only the cover meta, the unique identifier and
+   the ISBN (all Calibre/Kindle/store junk goes); drops TOC entries that
+   repeat the title or point at a printed contents page; writes the notes as
+   `<meta name="eegoread:KEY">`. With `--sd` on a book already on the card it
+   also moves the reading position to the new name.
+4. Check cover and language; report fake chapters.
 5. Copy the result into `books/` (master copy of the SD's `BOOKS`, private
-   repo), then strip macOS junk from the SD (`._*`, `.Spotlight-V100`,
-   `.Trashes`) and eject it.
+   repo). `./eegoread sd` mounts the card on the Mac over serial (device
+   awake), copy with `cp -X`, then `./eegoread sd eject` strips macOS junk,
+   ejects, and the device restarts by itself.
 
 ## Loop — after every change
 
