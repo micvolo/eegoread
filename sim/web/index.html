@@ -3,16 +3,16 @@
 <title>EEGO A4</title>
 <style>
   body { margin: 0; background: #fff; }
-  /* Device at half panel size, top-left: hairline frame, keys on its edges. */
-  .dev { position: absolute; top: 12px; left: 12px; padding: 12px 12px 8px; border: 1px solid #000; border-radius: 12px;
-         display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  /* Device at 3/8 panel size, top-left: hairline frame, keys on its edges. */
+  .dev { position: absolute; top: 8px; left: 8px; padding: 9px 9px 6px; border: 1px solid #000; border-radius: 9px;
+         display: flex; flex-direction: column; align-items: center; gap: 5px; }
   img { display: block; outline: 1px solid #000; touch-action: none; user-select: none; }
   button { all: unset; cursor: pointer; border: 1px solid #000; background: #fff; }
   button.down { background: #000; }
-  [data-k=home] { width: 26px; height: 4px; border-radius: 3px; }
-  [data-k=power] { position: absolute; top: -6px; right: 34px; width: 24px; height: 4px; border-radius: 2px 2px 0 0; }
-  [data-k=up], [data-k=down] { position: absolute; right: -6px; width: 4px; height: 26px; border-radius: 0 2px 2px 0; }
-  [data-k=up] { top: 64px; } [data-k=down] { top: 96px; }
+  [data-k=home] { width: 20px; height: 3px; border-radius: 3px; }
+  [data-k=power] { position: absolute; top: -5px; right: 26px; width: 18px; height: 3px; border-radius: 2px 2px 0 0; }
+  [data-k=up], [data-k=down] { position: absolute; right: -5px; width: 3px; height: 20px; border-radius: 0 2px 2px 0; }
+  [data-k=up] { top: 48px; } [data-k=down] { top: 72px; }
 </style>
 <div class="dev">
   <button data-k="power" title="power"></button>
@@ -22,8 +22,8 @@
   <button data-k="home" title="home"></button>
 </div>
 <script>
-// Agent-only: panel at 1/2 scale, click = tap, drag = swipe, edge tabs = the 4 keys.
-const W = 768, H = 552, Z = 0.5, img = document.getElementById('s');
+// Agent-only: panel at 3/8 scale, click = tap, drag = swipe, edge tabs = the 4 keys.
+const W = 768, H = 552, Z = 0.375, img = document.getElementById('s');
 let seq = 0, rot = 1;
 const send = s => fetch('/input', { method: 'POST', body: s }).catch(() => {});
 (async () => {
