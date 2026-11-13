@@ -665,7 +665,8 @@ void setup() {
   SETTINGS.textAntiAliasing = 1;
   SETTINGS.pageTurnGesture = EegoreadSettings::TAP_AND_SWIPE;
   SETTINGS.previousPageGesture = EegoreadSettings::TAP_AND_SWIPE;
-  SETTINGS.shortPwrBtn = EegoreadSettings::PWR_CONFIRM;
+  // Power is instant like every other key: a tap sleeps, a tap wakes.
+  SETTINGS.shortPwrBtn = EegoreadSettings::SLEEP;
   // Up is always previous and Down always next, in every orientation.
   SETTINGS.frontButtonFollowOrientation = 0;
   SETTINGS.ble.enabled = false;
