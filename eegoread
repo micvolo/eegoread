@@ -38,6 +38,9 @@ case "$command_name" in
          -newer "$fw/firmware.bin" -type f ! -name '*.generated.h' ! -path 'lib/I18n/I18n*' ! -path '*/__pycache__/*' \
          -print -quit 2>/dev/null)" ]]; then
       pio run
+      # A no-op build leaves firmware.bin's mtime alone; stamp it so the next
+      # flash does not rebuild for the same newer non-source file again.
+      touch "$fw/firmware.bin"
     else
       echo 'Sources unchanged since last build: skipping PlatformIO.'
     fi
