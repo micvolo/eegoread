@@ -31,14 +31,13 @@ void HomeActivity::onEnter() {
   const int libraryIndex = hasContinue ? 1 : 0;
   rows[libraryIndex].label = tr(STR_LIBRARY);
   rows[libraryIndex].actionValue = libraryIndex;
-  rows[libraryIndex + 1].label = tr(STR_FILE_TRANSFER);
+  // No file transfer entry: the SD is mounted from the Mac (./eegoread sd).
+  rows[libraryIndex + 1].label = tr(STR_SUDOKU);
   rows[libraryIndex + 1].actionValue = libraryIndex + 1;
-  rows[libraryIndex + 2].label = tr(STR_SUDOKU);
+  rows[libraryIndex + 2].label = tr(STR_CHESS);
   rows[libraryIndex + 2].actionValue = libraryIndex + 2;
-  rows[libraryIndex + 3].label = tr(STR_CHESS);
+  rows[libraryIndex + 3].label = tr(STR_OTHELLO);
   rows[libraryIndex + 3].actionValue = libraryIndex + 3;
-  rows[libraryIndex + 4].label = tr(STR_OTHELLO);
-  rows[libraryIndex + 4].actionValue = libraryIndex + 4;
   coverPath.clear();
   coverHeight = HomeCoverCache::THUMB_HEIGHT;
   if (hasContinue) {
@@ -117,10 +116,8 @@ void HomeActivity::activateIndex(int index) {
   } else if (index == (continuePath.empty() ? 0 : 1)) {
     activityManager.goToLibrary();
   } else if (index == (continuePath.empty() ? 1 : 2)) {
-    activityManager.goToUsbDrive();
-  } else if (index == (continuePath.empty() ? 2 : 3)) {
     activityManager.goToSudoku();
-  } else if (index == (continuePath.empty() ? 3 : 4)) {
+  } else if (index == (continuePath.empty() ? 2 : 3)) {
     activityManager.goToChess();
   } else {
     activityManager.goToOthello();
