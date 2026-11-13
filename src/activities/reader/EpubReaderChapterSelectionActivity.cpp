@@ -105,8 +105,8 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
         item.sectionHeading = tr(STR_CHAPTERS_HEADING);
         item.gapBefore = true;
       }
-      // Quiet emphasis, without an underline that looks like a row divider.
-      item.bold = index - infoRows == currentTocIndex;
+      // Selection uses an underline; bold is reserved for titles and headings.
+      if (index - infoRows == currentTocIndex) item.state = fui::StateSelected;
     }
     item.label = windowLabels[i].c_str();
     item.actionValue = static_cast<int16_t>(index);
@@ -193,12 +193,14 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.headerText = screen.theme().bodyText;
   props.headerText.bold = true;
   props.headerUnderline = false;
-  props.sectionGap = screen.theme().spaceLg;
+  props.sectionGap = static_cast<int16_t>(screen.theme().spaceLg * 3);
   props.rowGap = screen.theme().spaceSm;
-  // Plain rows: the current chapter is bold, not underlined or inverted.
+  // Keep selection text-weight neutral, with a text-sized underline rather
+  // than a full-width rule that could be mistaken for a section divider.
   props.rowStyles = fui::defaultListRowStyles();
   props.rowStyles.selected = props.rowStyles.focused = props.rowStyles.active = props.rowStyles.normal;
-  props.underlineActive = false;
+  props.underlineActive = true;
+  props.underlineFitsText = true;
   // Rows align with the title and the Chapters heading: no marker gutter.
   props.sidePadding = screen.theme().headerSidePadding;
   props.rowInset = 0;
