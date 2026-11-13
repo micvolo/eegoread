@@ -43,14 +43,18 @@ New sections must look like they were always there:
 ## Build, test, flash — after every change
 
 ```sh
-./eegoread sim     # same UI at http://localhost:8765 (layout, touch, flow)
+./eegoread sim     # agent-only UI simulator, see sim/README.md
 ./eegoread build   # compile, writes eegoread.bin
-./eegoread flash   # compile + upload over USB
+./eegoread flash   # build if changed, write only changed flash sectors
 ```
+
+The simulator exists only for the agent: drive it with `curl` (`/input`,
+`/screen.png`), read the screenshots, iterate on the design. Its page is just
+the screen and the four keys; never add controls, chrome or docs for users.
 
 Flash after each meaningful change and confirm on the real panel: the
 simulator cannot show refresh quality, ghosting, timing, memory or power.
-Simulator-only artifacts (e.g. its control bar) are not part of the firmware.
+Nothing from the simulator is part of the firmware.
 
 ## Device facts
 

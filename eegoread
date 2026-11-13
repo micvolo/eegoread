@@ -63,13 +63,11 @@ case "$command_name" in
     ;;
   sim)
     port=8765
-    open_browser=1
     sim_args=(--port "$port")
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --port) port="${2:?--port needs a number}"; sim_args+=(--port "$port"); shift 2 ;;
         --sd) sim_args+=(--sd "${2:?--sd needs a directory}"); shift 2 ;;
-        --no-open) open_browser=0; shift ;;
         *) echo "Unknown simulator option: $1" >&2; exit 2 ;;
       esac
     done
@@ -80,13 +78,6 @@ case "$command_name" in
     cmake -S sim -B sim/build -G Ninja
     cmake --build sim/build --target eegoread-sim
     mkdir -p sim/sdcard
-    if [[ "$open_browser" == 1 ]]; then
-      if command -v open >/dev/null 2>&1; then
-        (sleep 1; open "http://localhost:$port") &
-      elif command -v xdg-open >/dev/null 2>&1; then
-        (sleep 1; xdg-open "http://localhost:$port") &
-      fi
-    fi
     exec sim/build/eegoread-sim "${sim_args[@]}"
     ;;
   help|--help|-h)
@@ -97,8 +88,8 @@ eegoread — EEGO A4
   ./eegoread flash                  Compile if needed, install only changed sectors
                                     (EEGO_PORT=/dev/... to pick the port)
   ./eegoread flash --full           Plain PlatformIO build + upload
-  ./eegoread sim [--no-open]         Run the same UI at http://localhost:8765 (/debug: tools)
-                 [--port N] [--sd DIRECTORY]
+  ./eegoread sim [--port N] [--sd DIRECTORY]
+                                    Agent-only UI simulator (screenshots)
 
 First setup: python3 -m venv .venv
              .venv/bin/pip install -r requirements.txt

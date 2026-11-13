@@ -1,47 +1,23 @@
-# EEGO A4 interface development
+# Simulator (agent-only)
 
-The simulator runs the real firmware activities, bundled Noto Serif UI fonts,
-layout and touch routing at the device's resolution. It is not a web recreation
-of the interface. No automated test suite is required.
-
-## Run
-
-From the repository root, after installing the dependencies listed by
-`./eegoread help` and running `./eegoread build` once:
+A tool for the agent to iterate on interface design through screenshots. It
+runs the real firmware activities, fonts and layout at the panel resolution.
+It is not a product and not for the user: the page shows only the screen and
+the four keys (up, down, home, power). Add nothing else to it.
 
 ```sh
-./eegoread sim
+./eegoread sim --port 8765 &          # build + serve, no browser
+curl -fsS -X POST --data 'press home' localhost:8765/input
+curl -fsS -X POST --data 'tap 300 200' localhost:8765/input
+curl -fsS 'localhost:8765/screen.png?settle=500' -o sim/shots/home.png
 ```
 
-Open `http://localhost:8765`: the device at panel size, top-right on white.
-Click to tap, drag to swipe, hold for a long press. The hairline tabs on the
-edges are the keys (power on top, up/down on the side, home bar below); the
-keyboard works too (←/↑, →/↓, Enter, Esc). `http://localhost:8765/debug` keeps
-the rotation, zoom, PNG and log controls.
+Read the PNG, change the code, rebuild, repeat. Input script (one per line):
+`press|hold|keydown|keyup up|down|home|power`, `tap|longtap X Y [ms]`,
+`swipe|drag X1 Y1 X2 Y2 [ms]`, `touchdown|touchmove|touchup X Y`, `wait MS`
+(panel-native coordinates). `/state` frame counter, `/log` firmware log,
+`POST /restart` restart.
 
-Books and settings persist in the ignored `sim/sdcard` and `sim/nvs` directories.
-Add your own books to `sim/sdcard`, or select a separate SD directory with
-`./eegoread sim --no-open --port 8766 --sd DIRECTORY`.
-No test books, fixtures or automated test suites are bundled.
-
-## Review a change
-
-- Check Home with no recent book, with a book cover and with missing artwork.
-- Open Library, open a book, return Home, and tap both artwork and book title.
-- Check long titles/authors and rotation: menu entries must remain reachable.
-- Check Settings and the control center; verify back, swipe and long press.
-- Save screenshots with the PNG button, or use the local endpoints:
-
-```sh
-curl -fsS http://localhost:8766/state
-curl -fsS -X POST --data 'press home' http://localhost:8766/input
-curl -fsS 'http://localhost:8766/screen.png?settle=500' -o sim/home.png
-```
-
-For a checkout that reuses already downloaded PlatformIO dependencies, CMake
-also accepts `-DLIBDEPS=/absolute/path/to/.pio/libdeps/eego_a4`.
-
-Finish with `./eegoread build`. The simulator cannot measure ESP32 memory
-pressure, SD throughput, physical e-ink refresh, power use or sleep/wake
-reliability. Validate these on hardware before calling a performance improvement
-measured.
+Books and settings persist in the ignored `sim/sdcard` and `sim/nvs`
+(`--sd DIRECTORY` for another SD). It cannot show refresh quality, ghosting,
+timing, memory or power: confirm those on the device.
