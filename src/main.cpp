@@ -667,6 +667,10 @@ void setup() {
   SETTINGS.previousPageGesture = EegoreadSettings::TAP_AND_SWIPE;
   // Power is instant like every other key: a tap sleeps, a tap wakes.
   SETTINGS.shortPwrBtn = EegoreadSettings::SLEEP;
+  // Sleep shows the open book's cover, cropped to fill the whole panel.
+  SETTINGS.sleepScreen = EegoreadSettings::COVER;
+  SETTINGS.sleepScreenCoverMode = EegoreadSettings::CROP;
+  SETTINGS.sleepScreenCoverFilter = EegoreadSettings::NO_FILTER;
   // Up is always previous and Down always next, in every orientation.
   SETTINGS.frontButtonFollowOrientation = 0;
   SETTINGS.ble.enabled = false;
