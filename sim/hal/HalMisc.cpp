@@ -64,7 +64,7 @@ void HalPowerManager::startDeepSleep(HalGPIO&, bool) const {
   sim::deepSleepUntilPower();
 }
 uint16_t HalPowerManager::getBatteryPercentage() const { return 87; }
-HalPowerManager::Lock::Lock() { valid = true; }
+HalPowerManager::Lock::Lock() {}
 HalPowerManager::Lock::~Lock() {}
 
 // ---- system ----------------------------------------------------------------
