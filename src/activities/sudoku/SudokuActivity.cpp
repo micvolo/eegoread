@@ -106,21 +106,24 @@ void SudokuActivity::requestNewGame() {
   requestUpdate();
 }
 
-void SudokuActivity::activate(const Action action, const int value) {
+bool SudokuActivity::activate(const Action action, const int value) {
+  bool changed = false;
   switch (action) {
     case Cell:
-      dirty = game.select(value) || dirty;
+      changed = value != game.selected() && game.select(value);
       break;
     case Digit:
-      dirty = game.enter(value) || dirty;
+      changed = game.enter(value);
       break;
     case Notes:
       game.toggleNotes();
-      dirty = true;
+      changed = true;
       break;
     case New:
       break;  // Activity transitions happen after releasing RenderLock.
   }
+  dirty = changed || dirty;
+  return changed;
 }
 void SudokuActivity::loop() {
   if (newPopup && newPopup->isActive()) {
@@ -135,7 +138,10 @@ void SudokuActivity::loop() {
   Action action = Cell;
   int value = -1;
   bool changed = false;
-  {
+  int touchX, touchY;
+  const bool hasInput = mappedInput.wasScreenTouchDown(touchX, touchY) || mappedInput.wasScreenTouchReleased();
+  // Keep polling during an e-ink refresh; only actual input needs the render lock.
+  if (hasInput) {
     RenderLock lock;
     if (!routingReady()) return;
     const auto touch = routeTouch(mappedInput);
@@ -148,7 +154,7 @@ void SudokuActivity::loop() {
       }
       changed = true;
     }
-    if (changed && action != New) activate(action, value);
+    if (changed && action != New) changed = activate(action, value);
   }
   if (changed) {
     if (action == New) {

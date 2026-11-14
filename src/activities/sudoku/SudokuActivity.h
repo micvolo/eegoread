@@ -40,7 +40,7 @@ class SudokuActivity final : public Activity, private UiAppHost {
   void saveGame();
   void freshGame(SudokuGame::Difficulty difficulty = SudokuGame::Difficulty::Medium);
   void requestNewGame();
-  void activate(Action action, int value);
+  bool activate(Action action, int value);
 };
 
 static_assert(sizeof(SudokuActivity) < 4096, "Sudoku activity must stay below 4 KiB");

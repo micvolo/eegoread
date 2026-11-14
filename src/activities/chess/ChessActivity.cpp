@@ -244,8 +244,16 @@ void ChessActivity::runEngine() {
     return;
   }
   thinking.store(true);
-  requestUpdateAndWait();
-  // The search works on a copy; the board stays readable for rendering.
+  // Search while the thinking frame refreshes. The engine reads a copy;
+  // applying its move below still waits for the renderer's lock.
+  const UBaseType_t priority = uxTaskPriorityGet(nullptr);
+  requestUpdate(/*immediate=*/true);
+  // Give rasterization a head start until its first hardware wait, then
+  // restore normal search priority so timed levels keep their CPU budget.
+  if (priority > 0) {
+    vTaskPrioritySet(nullptr, priority - 1);
+    vTaskPrioritySet(nullptr, priority);
+  }
   const Move move = engine->bestMove(game.position(), game.level(), esp_random(), engineClock, engineYield);
   LOG_INF("CHS", "Engine: %u nodes", static_cast<unsigned>(engine->nodes()));
   engine.reset();
