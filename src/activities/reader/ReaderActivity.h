@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "EndOfBookOptions.h"
-#include "ReaderSession.h"
 #include "activities/Activity.h"
 
 class ReaderActivity : public Activity {
@@ -19,7 +18,6 @@ class ReaderActivity : public Activity {
 
   std::unique_ptr<EndOfBookOptions> endOfBookOptions;
   std::atomic<bool> endOfBookOptionsReady{false};
-  ReaderSession readerSession;
   std::atomic<bool> pageRendered{false};
   bool bookRemembered = false;
   void markPageRendered() { pageRendered.store(true, std::memory_order_release); }
@@ -68,8 +66,6 @@ class ReaderActivity : public Activity {
   bool handleEndOfBookPageTurn(bool prevTriggered, bool nextTriggered);
   void clearEndOfBookOptionsIfNeeded();
   void disableFastInitialRefresh();
-  void notePageTurn(bool forward, bool succeeded);
-  void flushReaderSession();
 
  public:
   ~ReaderActivity() override = default;
@@ -79,7 +75,6 @@ class ReaderActivity : public Activity {
 
   void onEnter() override;
   void onExit() override;
-  void prepareForSleep() override;
   void loop() override;
   void render(RenderLock&& lock) override;
 

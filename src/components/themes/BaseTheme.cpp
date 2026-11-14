@@ -16,7 +16,6 @@
 
 #include "I18n.h"
 #include "RecentBooksStore.h"
-#include "clippings/SelectionGeometry.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
@@ -1015,21 +1014,3 @@ void BaseTheme::drawTextField(const GfxRenderer& renderer, Rect rect, const int 
   }
 }
 
-void BaseTheme::drawSelectionHandle(const GfxRenderer& renderer, const Rect rect, const bool left) {
-  const int radius = rect.width / 2;
-  renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, radius, Color::Black);
-  renderer.fillRect(left ? rect.x + radius : rect.x, rect.y, radius, radius);
-}
-
-void BaseTheme::drawSelectionActions(const GfxRenderer& renderer, const Rect rect, const int count,
-                                     const int firstAction) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const char* labels[] = {tr(STR_LOOKUP), tr(STR_CLIP), tr(STR_BOOKMARK_OPTION)};
-  for (int i = 0; i < count; ++i) {
-    const Rect button = selectionGeometry::button(rect, i, metrics.menuSpacing, count);
-    renderer.fillRoundedRect(button.x, button.y, button.width, button.height, metrics.controlRadius, Color::White);
-    renderer.drawRoundedRect(button.x, button.y, button.width, button.height, 1, metrics.controlRadius, true);
-    UITheme::drawCenteredWrappedText(renderer, button, uiScaleSpec().smallFontId, labels[firstAction + i], 2, true,
-                                     EpdFontFamily::REGULAR, UITheme::TextVerticalAlignment::CENTER);
-  }
-}

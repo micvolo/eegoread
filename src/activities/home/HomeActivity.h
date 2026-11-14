@@ -10,8 +10,7 @@
 
 class HomeActivity final : public UiListActivity {
  public:
-  explicit HomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, HomeMenuItem = HomeMenuItem::NONE,
-                        bool cleanInitialRefresh = false)
+  explicit HomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool cleanInitialRefresh = false)
       : UiListActivity("Home", renderer, mappedInput), cleanInitialRefresh(cleanInitialRefresh), coverCache(renderer) {}
   void onEnter() override;
   void render(RenderLock&& lock) override;

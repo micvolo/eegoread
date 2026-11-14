@@ -247,13 +247,7 @@ struct BackNavCallback {
   void (*fn)(void*);
 };
 
-// Returns true if the back button was consumed (caller should return).
-// Long press (>= GO_BACK_OR_HOME_MS):
-// - default: go to file browser
-// - with backShortToFileBrowser: go home
-// Short press (< GO_BACK_OR_HOME_MS):
-// - default: go home
-// - with backShortToFileBrowser: go to file browser.
+// Returns true if the back button was consumed (caller should return): Back goes home.
 inline bool handleBackNavigation(const MappedInputManager& mappedInput, ActivityManager& activityManager,
                                  const char* filePath, BackNavCallback goHome) {
   // The reading surface deliberately has no left-edge swipe-to-exit path: in
@@ -270,12 +264,7 @@ inline bool handleBackNavigation(const MappedInputManager& mappedInput, Activity
                              mappedInput.wasReleased(MappedInputManager::Button::Back);
   if (!backTriggered) return false;
 
-  const bool longPress = mappedInput.getHeldTime() >= GO_BACK_OR_HOME_MS;
-  if (longPress != SETTINGS.backShortToFileBrowser) {
-    activityManager.goToFileBrowser(filePath);
-  } else {
-    goHome.fn(goHome.ctx);
-  }
+  goHome.fn(goHome.ctx);
   return true;
 }
 
