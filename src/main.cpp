@@ -575,7 +575,6 @@ void setup() {
                                                    : BootResume::Splash;
   bool allowFastInitialReaderRefresh = false;
   bool needsWakeRefresh = false;
-
   setupDisplayAndFonts(resume != BootResume::Splash);
 
   switch (resume) {
@@ -599,9 +598,13 @@ void setup() {
       } else {
         // Clean the retained sleep image as part of the first Home paint.
         needsWakeRefresh = true;
-        // Leave the retained title visible until the useful Home/reader frame.
-        // A waking-up popup costs a whole panel waveform (and consumes the
-        // driver's startup cleanup), only to be immediately replaced.
+        if (SETTINGS.sleepScreen == EegoreadSettings::HOME_TITLE) {
+          const bool retainedFrameReady = drawHomeTitleScreen(renderer);
+          // The deterministic title is already on the glass. Seed the A4's
+          // old plane so the feedback needs only one fast differential pass.
+          if (BoardConfig::isEegoA4() && retainedFrameReady) renderer.cleanupGrayscaleWithFrameBuffer();
+          GUI.drawPopup(renderer, tr(STR_WAKING_UP));
+        }
       }
       break;
     case BootResume::Splash:
@@ -653,7 +656,6 @@ void setup() {
     delay(10);
     gpio.update();
   }
-
   allowSleepAt = millis() + 2000;
 }
 

@@ -114,17 +114,17 @@ Placed build(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const Boo
 
 }  // namespace home_layout
 
-void drawHomeTitleScreen(GfxRenderer& renderer) {
+bool drawHomeTitleScreen(GfxRenderer& renderer) {
   struct Ctx {
     const GfxRenderer* renderer;
     home_layout::Book book;
   } ctx{&renderer, home_layout::currentBook()};
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
   renderer.clearScreen();
-  if (!ctx.book.present()) return;
+  if (!ctx.book.present()) return true;
   // Same component, fonts and margins as Home; only the text is drawn.
   std::unique_ptr<UiAppHost> host(new (std::nothrow) UiAppHost(renderer));
-  if (!host) return;
+  if (!host) return false;
   host->resetUi();
   host->app.setScreen(
       [](UiAppHost::UiScreen& screen, void* user) {
@@ -133,4 +133,5 @@ void drawHomeTitleScreen(GfxRenderer& renderer) {
       },
       &ctx);
   host->renderUi();
+  return true;
 }

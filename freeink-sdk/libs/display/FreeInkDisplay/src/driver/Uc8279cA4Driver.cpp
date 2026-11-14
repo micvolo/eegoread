@@ -443,7 +443,13 @@ void Uc8279cA4Driver::displayGray(EpdBus& bus, const uint8_t* fb, const bool tur
 }
 
 void Uc8279cA4Driver::cleanupGrayscaleBuffers(EpdBus& bus, const uint8_t* bw) {
-  (void)bw;
+  // Before the first paint, wake can supply an exact reconstruction of the
+  // retained B/W sleep screen. Restore only controller RAM, leaving the glass
+  // untouched; the first popup can then use the ordinary fast waveform.
+  if (_firstRefreshPending && !_basePending && bw) {
+    writeFrame(bus, CMD_DTM1, bw);
+    _firstRefreshPending = false;
+  }
   // A stashed base whose gray pass never ran (out of memory, canceled) still has
   // to reach the panel. After a gray pass there is nothing to restore: the next
   // B/W refresh re-initializes the controller and re-drives every pixel.
