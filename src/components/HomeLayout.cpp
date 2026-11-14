@@ -44,7 +44,10 @@ int16_t menuRowHeight(UiAppHost::UiScreen& screen) {
   return static_cast<int16_t>(std::max<int>(screen.target().lineHeight(theme.bodyText.font), touchHeight));
 }
 
-int16_t menuRowGap(UiAppHost::UiScreen& screen) { return screen.theme().spaceMd; }
+// Rows sit close (the touch row height already gives them air); the menu as a
+// whole gets generous padding from the book above and the panel edge below,
+// so a longer list still reads as one compact block.
+int16_t menuRowGap(UiAppHost::UiScreen&) { return 0; }
 
 Placed build(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const Book& book) {
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
@@ -54,6 +57,7 @@ Placed build(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const Boo
                                                 static_cast<int16_t>(renderer.getScreenHeight() - safe.y - safe.height),
                                                 static_cast<int16_t>(safe.x)});
   const auto& theme = screen.theme();
+  screen.spacer(static_cast<int16_t>(theme.spaceLg * 2), fui::LayoutAnchor::Bottom);
   const int menuHeight = MENU_COUNT * menuRowHeight(screen) + (MENU_COUNT - 1) * menuRowGap(screen);
 
   Placed placed;
@@ -78,7 +82,7 @@ Placed build(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const Boo
     const int authorHeight = author ? fui::measureWrappedText(target, author, authorStyle, authorWidth).height : 0;
     const int textHeight = titleHeight + (author ? theme.spaceSm + authorHeight : 0);
     const int gap = theme.spaceMd;
-    const int minMenuGap = theme.spaceLg * 2;
+    const int minMenuGap = theme.spaceLg * 3;
     const int imageHeight =
         book.coverPath.empty()
             ? 0
