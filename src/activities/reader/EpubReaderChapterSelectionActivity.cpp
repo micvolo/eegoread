@@ -308,7 +308,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   // The viewport starts just under the title: the air the full header band
   // kept above the content is now room the sheet scrolls into.
   screen.setContentMarginFromScreen(fui::Insets{
-      static_cast<int16_t>(header.y + header.height + metrics.verticalSpacing),
+      static_cast<int16_t>(header.y + header.height + metrics.verticalSpacing + 7),
       static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
 
