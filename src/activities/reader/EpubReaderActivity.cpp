@@ -36,7 +36,6 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/ButtonNavigator.h"
-#include "util/ScreenshotUtil.h"
 
 namespace {
 uint8_t verticalReaderMargin() { return std::max<uint8_t>(5, SETTINGS.screenMargin / 2); }
@@ -888,10 +887,6 @@ void EpubReaderActivity::renderBook() {
   }
 
 
-  if (pendingScreenshot) {
-    pendingScreenshot = false;
-    ScreenshotUtil::takeScreenshot(renderer);
-  }
 
   pageBufferStale = false;  // the page is back in the framebuffer
 
