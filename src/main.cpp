@@ -44,6 +44,7 @@
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "WifiCredentialStore.h"
+#include "components/HomeTitleScreen.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
@@ -796,6 +797,13 @@ void setup() {
       } else {
         // Clean the retained sleep image as part of the first Home paint.
         needsWakeRefresh = true;
+        if (SETTINGS.sleepScreen == EegoreadSettings::HOME_TITLE) {
+          // Say so at once: redraw the frame the panel still shows (the title
+          // screen is deterministic) with the wake note at the bottom, so the
+          // fast refresh only changes the note's band.
+          drawHomeTitleScreen(renderer);
+          GUI.drawPopup(renderer, tr(STR_WAKING_UP));
+        }
       }
       break;
     case BootResume::Splash:

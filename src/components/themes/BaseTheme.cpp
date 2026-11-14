@@ -763,7 +763,26 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
   }
 }
 
+namespace {
+// Popups always sit at the bottom of the panel held upright (portrait), never
+// rotated with the reader: draw them in portrait over whatever the frame holds,
+// then hand the caller its own orientation back.
+class PortraitScope {
+ public:
+  explicit PortraitScope(const GfxRenderer& renderer)
+      : renderer(const_cast<GfxRenderer&>(renderer)), saved(renderer.getOrientation()) {
+    this->renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  }
+  ~PortraitScope() { renderer.setOrientation(saved); }
+
+ private:
+  GfxRenderer& renderer;
+  GfxRenderer::Orientation saved;
+};
+}  // namespace
+
 Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message) const {
+  const PortraitScope portrait(renderer);
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int marginX = metrics.popupMarginX;
   int top, right, bottom, left;
@@ -794,6 +813,7 @@ Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message) cons
 }
 
 void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const {
+  const PortraitScope portrait(renderer);  // layout is in drawPopup's portrait frame
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int barHeight = metrics.popupProgressBarHeight;
   const int barWidth =

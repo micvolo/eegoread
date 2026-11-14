@@ -199,6 +199,7 @@ STR_END_OF_BOOK: "Fine del libro"
 STR_ENTER_WIFI_PASSWORD: "Inserire password Wi-Fi"
 STR_ENTER_WIFI_SSID: "Inserisci il nome della rete (SSID)"
 STR_ENTERING_SLEEP: "Sospensione..."
+STR_WAKING_UP: "Risveglio..."
 STR_EOB_CONTINUE_WITH: "Continua con"
 STR_EOB_HOME: "Home"
 STR_ERROR_CONNECTION_TIMEOUT: "Errore: timeout connessione"
@@ -664,9 +665,9 @@ STR_YES: "Sì"
 STR_BOOK_ESTIMATED_PAGES: "%d pagine stimate"
 STR_BOOK_PAGES_UNKNOWN: "Pagine totali: non disponibili"
 STR_BOOK_PROGRESS_PERCENT: "Letto %d%%"
-
 STR_BOOK_PAGE_OF: "di %d pagine"
 STR_BOOK_READ: "letto"
+
 STR_CHAPTER_PAGE_POSITION: "Pagina del capitolo %d / %d"
 STR_CHAPTER_PAGES_UNKNOWN: "Pagine capitolo: non disponibili"
 

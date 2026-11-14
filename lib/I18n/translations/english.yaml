@@ -7,6 +7,7 @@ STR_EEGOREAD: "Eegoread"
 STR_BOOTING: "BOOTING"
 STR_SLEEPING: "SLEEPING"
 STR_ENTERING_SLEEP: "Going to sleep"
+STR_WAKING_UP: "Waking up"
 STR_BROWSE_FILES: "Browse Files"
 STR_FILE_TRANSFER: "File Transfer"
 STR_SETTINGS_TITLE: "Settings"
@@ -668,9 +669,9 @@ STR_SET_SLEEP_COVER_CONFIRM: "Set Sleep Cover?"
 STR_BOOK_ESTIMATED_PAGES: "%d estimated pages"
 STR_BOOK_PAGES_UNKNOWN: "Total pages: unavailable"
 STR_BOOK_PROGRESS_PERCENT: "Read %d%%"
-
 STR_BOOK_PAGE_OF: "of %d pages"
 STR_BOOK_READ: "read"
+
 STR_CHAPTER_PAGE_POSITION: "Chapter page %d / %d"
 STR_CHAPTER_PAGES_UNKNOWN: "Chapter pages: unavailable"
 
