@@ -12,7 +12,6 @@
 
 #include "BookPageIndex.h"
 #include "ChapterPosition.h"
-#include "LinkNoteTitle.h"
 #include "ReaderActivity.h"
 #include "components/OptionPopup.h"
 
@@ -94,14 +93,6 @@ class EpubReaderActivity final : public ReaderActivity {
   // A background build failed in this spine. The error would likely recur, so from then on the
   // spine is built only as far as the reader goes; pages from earlier build steps stay readable.
   int backgroundBuildFailedSpine = -1;
-  // Bluetooth page turner: every chapter build stops the radio until the chapter is built and its
-  // page is shown. False: the radio still holds or is taking the heap, and the build must not run.
-  std::atomic<bool> radioReleasedForBuild{false};
-  bool makeRoomForChapterBuild();
-  static constexpr uint32_t BUILD_ROOM_WAIT_MS = 5000;
-  static constexpr uint32_t BUILD_ROOM_STEP_MS = 50;
-  // "Connecting Bluetooth…" or "Bluetooth failed" in place of the status bar title.
-  mutable LinkNoteTitle linkNoteTitle;
   static constexpr size_t RENDER_MIN_FREE_HEAP = 24 * 1024;
   static constexpr int PARTIAL_REBUILD_START_MARGIN = 15;
   static constexpr int BUILD_POPUP_PAGE_THRESHOLD = 20;
@@ -152,7 +143,6 @@ class EpubReaderActivity final : public ReaderActivity {
 
   bool pageTurn(bool isForward) override;
   bool skipPages(int amount) override;
-  bool remoteShortcut(bool readerMenu) override;
   bool isAtEndOfBook() const override;
   void onReturnFromEndOfBook() override;
 

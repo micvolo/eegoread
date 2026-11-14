@@ -1,5 +1,4 @@
 #include <Arduino.h>
-#include <BlePageTurner.h>
 #include <BoardConfig.h>
 #include <Epub.h>
 #include <FontCacheManager.h>
@@ -19,7 +18,6 @@
 #include <SPI.h>
 #include <TrustedTime.h>
 #include <VectorFontSupport.h>
-#include <WiFi.h>
 #include <builtinFonts/all.h>
 #include <builtinFonts/serif_ui_body.h>
 #include <builtinFonts/serif_ui_body_bold.h>
@@ -27,7 +25,6 @@
 #include <builtinFonts/serif_ui_subtitle.h>
 #include <builtinFonts/serif_ui_subtitle_bold.h>
 #include <esp_heap_caps.h>
-#include <esp_wifi.h>
 #include <time.h>
 
 #include <atomic>
@@ -250,75 +247,6 @@ bool handleX4ProFrontlightDoubleClick() {
   return true;
 }
 
-// Bluetooth page turner (lib/BlePageTurner): what the module may ask of this firmware. The module
-// owns the radio; loop() tells it what is on screen, and the screen changes and sleep ask it to stop.
-namespace pageturner {
-std::atomic<bool> holdsCpu{false};
-
-bleturner::Heap heap() {
-  const auto h = HalMemory::getInternalHeap();
-  return {h.freeBytes, h.largestBlockBytes};
-}
-
-// Runs on the radio's start task. Only TRIES the render lock: the render task can hold it through a
-// chapter build that is waiting for this very radio.
-bool releaseCaches() {
-  RenderLock lock(RenderLock::Mode::Try);
-  if (!lock.ownsLock()) return false;
-  fontCacheManager.releaseSdFontCaches();
-  return true;
-}
-
-bool deliver(const bleturner::Action action) {
-  switch (action) {
-    case bleturner::Action::NextPage:
-      return activityManager.remoteTurn(true, false);
-    case bleturner::Action::PrevPage:
-      return activityManager.remoteTurn(false, false);
-    case bleturner::Action::NextChapter:
-      return activityManager.remoteTurn(true, true);
-    case bleturner::Action::PrevChapter:
-      return activityManager.remoteTurn(false, true);
-    case bleturner::Action::Confirm:
-      return activityManager.remoteClick(RemoteButton::Confirm);
-    case bleturner::Action::Back:
-      return activityManager.remoteClick(RemoteButton::Back);
-    case bleturner::Action::ReaderMenu:
-      return activityManager.remoteShortcut(true);
-    case bleturner::Action::SaveQuote:
-      return activityManager.remoteShortcut(false);
-    case bleturner::Action::None:
-      return false;
-  }
-  return false;
-}
-
-bool yieldForRadio() { return true; }        // the reader keeps no parser alive between pages
-bool fileTransferActive() { return false; }  // file transfer is a screen of its own: the radio is off there
-void restartIntoBook() { silentRestartToReader(); }
-
-// The radio needs a steady clock while it is up or changing state.
-void holdFullSpeed(const bool hold) {
-  holdsCpu.store(hold);
-  if (hold) powerManager.setPowerSaving(false);
-}
-
-void log(const bool error, const char* format, va_list args) {
-#ifdef ENABLE_SERIAL_LOG
-  if (!error && LOG_LEVEL < 1) return;
-  char line[160];
-  vsnprintf(line, sizeof(line), format, args);
-  logPrintf(error ? "ERR" : "INF", "BLE", "%s", line);
-#else
-  (void)error;
-  (void)format;
-  (void)args;
-#endif
-}
-
-const bleturner::Host host{heap,          releaseCaches, deliver, yieldForRadio, fileTransferActive, restartIntoBook,
-                           holdFullSpeed, log,           nullptr};
-}  // namespace pageturner
 
 constexpr char SLEEP_FRAME_FILE[] = "/.crosspoint/sleep_frame.bin";
 
@@ -389,7 +317,6 @@ void enterDeepSleep(bool fromTimeout = false) {
   trustedtime::note();
 
   deepSleepInProgress = true;
-  bleturner::beforeSleep(2000);
   activityManager.prepareForSleep();
 
   const bool isQuickResumeSleep =
@@ -409,13 +336,6 @@ void enterDeepSleep(bool fromTimeout = false) {
   } else if (Storage.exists(SLEEP_FRAME_FILE)) {
     // A stale Quick Resume frame must not replace the selected sleep screen during wake.
     Storage.remove(SLEEP_FRAME_FILE);
-  }
-
-  // Tear down WiFi so the modem power domain isn't held alive across deep sleep.
-  // Wake from deep sleep is effectively a chip reset, so no state needs to survive.
-  if (WiFi.getMode() != WIFI_MODE_NULL) {
-    WiFi.disconnect(true);
-    WiFi.mode(WIFI_OFF);
   }
 
 #if FREEINK_DEVICE_PICCO
@@ -493,17 +413,6 @@ void setup() {
   gpio.begin();
   powerManager.begin();
 
-  // Board TX-power ceiling. It can only be set once WiFi has started, so it is
-  // applied on every STA/AP start rather than at each place that brings WiFi up.
-  if (BoardConfig::ACTIVE.wifiMaxTxPower != 0) {
-    const auto applyTxCap = [](arduino_event_id_t, arduino_event_info_t) {
-      const esp_err_t err = esp_wifi_set_max_tx_power(static_cast<int8_t>(BoardConfig::ACTIVE.wifiMaxTxPower));
-      if (err != ESP_OK) LOG_ERR("WIFI", "TX power cap failed: %d", err);
-    };
-    WiFi.onEvent(applyTxCap, ARDUINO_EVENT_WIFI_STA_START);
-    WiFi.onEvent(applyTxCap, ARDUINO_EVENT_WIFI_AP_START);
-  }
-
   const auto wakeupReason = gpio.getWakeupReason();
   // Sample the wake hold now — a click wake is released within milliseconds of
   // boot — but defer the sleep-or-boot decision until SETTINGS is loaded below:
@@ -569,13 +478,11 @@ void setup() {
   SETTINGS.sleepScreen = EegoreadSettings::HOME_TITLE;
   // Up is always previous and Down always next, in every orientation.
   SETTINGS.frontButtonFollowOrientation = 0;
-  SETTINGS.ble.enabled = false;
   SETTINGS.readerMenuStyle = EegoreadSettings::READER_MENU_LIST;
   // Screen key: tap goes back, hold goes home.
   SETTINGS.homeButtonTapAction = static_cast<uint8_t>(HomeButtonAction::Back);
   SETTINGS.homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
   SETTINGS.homeButtonLongPressAction = static_cast<uint8_t>(HomeButtonAction::Home);
-  WiFi.mode(WIFI_OFF);
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
   timezones::applyToClock();
@@ -598,7 +505,6 @@ void setup() {
   // Restore the monotonic clock floor before anything reads time() (event
   // timestamps, loan-expiry checks).
   trustedtime::init();
-  bleturner::begin(pageturner::host, SETTINGS.ble);
 
   // Brightness and warmth are always restored. A normal wake starts with the
   // light off unless Restore Light on Wake is enabled; silent maintenance
@@ -758,20 +664,6 @@ void loop() {
   gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.update();
 
-  // Bluetooth page turner, before the USB drive's early return: a card handed to USB stops the radio
-  // before anything else.
-  bleturner::Scene scene{};
-  // Home counts only for builds whose radio may start there (the S3 profile, RadioPolicy.h).
-  const bool homeShown = activityManager.isForegroundHomeShown();
-  const bool remoteContext = activityManager.isRemoteReaderContext();
-  scene.where = remoteContext ? bleturner::Where::Reader
-                : homeShown   ? bleturner::Where::Home
-                              : bleturner::Where::Elsewhere;
-  scene.visit = activityManager.visit();
-  scene.pageShown = homeShown || remoteContext;
-  scene.storageBusy = activityManager.requiresExclusiveStorageLoop();
-  scene.wifiOn = WiFi.getMode() != WIFI_MODE_NULL;
-  const bool remoteActed = bleturner::tick(scene);
 
   if (activityManager.requiresExclusiveStorageLoop()) {
     // USB Drive handed the raw SD card to the host. Do not run screenshots,
@@ -838,7 +730,7 @@ void loop() {
   // Check for any user activity (button press or release) or active background work
   static unsigned long lastActivityTime = millis();
   if (gpio.wasAnyPressed() || gpio.wasAnyReleased() || gpio.wasTouchActivity() || halTiltSensor.hadActivity() ||
-      remoteActed || activityManager.preventAutoSleep()) {
+      activityManager.preventAutoSleep()) {
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
   }
@@ -1013,7 +905,7 @@ void loop() {
     powerManager.setPowerSaving(false);  // Make sure we're at full performance when skipLoopDelay is requested
     yield();                             // Give FreeRTOS a chance to run tasks, but return immediately
   } else {
-    if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS && !pageturner::holdsCpu.load()) {
+    if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS) {
       // If we've been inactive for a while, increase the delay to save power
       powerManager.setPowerSaving(true);  // Lower CPU frequency after extended inactivity
       // Sleep in short slices and wake the poll as soon as a button contact closes.

@@ -9,7 +9,6 @@
 #include "activities/Activity.h"
 
 class ReaderActivity : public Activity {
-  friend class ActivityManager;  // turns pages for a Bluetooth remote (ActivityManager::remoteTurn)
 
  protected:
   std::string bookPath;
@@ -49,7 +48,6 @@ class ReaderActivity : public Activity {
   virtual bool pageTurn(bool isForward) = 0;
   virtual bool skipPages(int amount) { return pageTurn(amount > 0); }
   // A Bluetooth remote asks for the reader menu (true) or a new clipping (false).
-  virtual bool remoteShortcut(bool /*readerMenu*/) { return false; }
   virtual bool isAtEndOfBook() const = 0;
   virtual void onReturnFromEndOfBook() {}
 
@@ -79,6 +77,5 @@ class ReaderActivity : public Activity {
   void render(RenderLock&& lock) override;
 
   bool isReaderActivity() const final { return true; }
-  bool acceptsRemoteInput() const final { return pageRendered.load(std::memory_order_acquire); }
   bool handleForcedRefresh() final;
 };

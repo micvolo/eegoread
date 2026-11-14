@@ -1,15 +1,11 @@
 // Host simulator: link-level stand-ins for subsystems that need real hardware
-// or a network (file-transfer server, OTA, firmware flashing, battery gauge).
+// (battery gauge, NVS, SPI).
 #include <BatteryMonitor.h>
-#include <DNSServer.h>
-#include <ESPmDNS.h>
 #include <FreeInkDisplay.h>
 #include <Logging.h>
 #include <MemoryManager.h>
-#include <Network.h>
 #include <Preferences.h>
 #include <SPI.h>
-#include <WiFi.h>
 #include <nvs.h>
 #include <sys/stat.h>
 #include <uzlib.h>
@@ -18,14 +14,8 @@
 #include <cstdio>
 #include <string>
 
-#include "../../src/network/EegoreadWebServer.h"
-#include "../../src/network/FirmwareFlasher.h"
-#include "../../src/network/OtaUpdater.h"
 #include "../host/SimHost.h"
 
-WiFiClass WiFi;
-MDNSResponder MDNS;
-NetworkManager Network;
 SPIClass SPI;
 
 // Logging.h routes `Serial` through this proxy.
@@ -55,25 +45,6 @@ EpdBus::~EpdBus() {}
 
 bool BatteryMonitor::loadDesignCapacity() { return false; }
 void handoffUsbOtgToSerialJtag() {}
-
-// ---- file transfer web server: not simulated ---------------------------------
-EegoreadWebServer::EegoreadWebServer() {}
-EegoreadWebServer::~EegoreadWebServer() {}
-void EegoreadWebServer::begin() { LOG_INF("SIM", "File transfer server is not available in the simulator"); }
-void EegoreadWebServer::handleClient() {}
-EegoreadWebServer::WsUploadStatus EegoreadWebServer::getWsUploadStatus() const { return {}; }
-
-// ---- OTA ---------------------------------------------------------------------
-bool OtaUpdater::isUpdateNewer() const { return false; }
-const std::string& OtaUpdater::getLatestVersion() const { return latestVersion; }
-OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() { return HTTP_ERROR; }
-OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback, void*) { return INTERNAL_UPDATE_ERROR; }
-
-namespace firmware_flash {
-Result flashFromSdPath(const char*, ProgressCb, void*, bool) { return Result::NO_PARTITION; }
-Result validateImageFile(const char*, size_t) { return Result::NO_PARTITION; }
-const char* resultName(Result) { return "not available in simulator"; }
-}  // namespace firmware_flash
 
 // ---- NVS / Preferences: files under <sdcard>/../nvs ---------------------------
 namespace {

@@ -44,7 +44,6 @@ bool HalClock::formatTime(char* buf, size_t bufSize, bool use12Hour) const {
   }
   return true;
 }
-bool HalClock::syncFromNTP() { return true; }
 
 // ---- frontlight ------------------------------------------------------------
 HalFrontlight HalFrontlight::instance;

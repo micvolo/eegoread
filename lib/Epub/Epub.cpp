@@ -9,7 +9,6 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <PngToBmpConverter.h>
-#include <Txt.h>
 #include <Utf8.h>
 #include <ZipFile.h>
 #include <freertos/FreeRTOS.h>
@@ -443,27 +442,8 @@ CssParser::ParseResult Epub::parseCssFiles(const CssParser::CacheStatus existing
 }
 
 // load in the meta data for the epub file
-// Opens the optional encrypted-entry accessor. A null result without an error
-// means normal ZIP reads should be used. A hard error refuses the open with a
-// user-presentable reason.
-bool Epub::openProtection() {
-  std::string err;
-  decryptor = freeink::content::openProtectedBook(filepath, err);
-  if (!err.empty()) {
-    LOG_ERR("EBP", "protected content unavailable: %s", err.c_str());
-    protectionError = err;
-    return false;
-  }
-  if (decryptor) {
-    LOG_DBG("EBP", "protected content; on-read access path open");
-  }
-  return true;
-}
-
 bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss) {
   LOG_DBG("EBP", "Loading ePub: %s", filepath.c_str());
-
-  if (!openProtection()) return false;
 
   // Initialize spine/TOC cache
   bookMetadataCache = makeUniqueNoThrow<BookMetadataCache>(cachePath);
@@ -476,22 +456,6 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss) {
 
   // Try to load existing cache first
   if (bookMetadataCache->load()) {
-    if (Txt::isTxtOrMd(filepath)) {
-      if (!Txt::validateCache(filepath, cachePath, bookMetadataCache->getCumulativeSize(0))) {
-        LOG_DBG("EBP", "TXT/MD cache invalid or outdated: %s", filepath.c_str());
-        if (!buildIfMissing) {
-          return false;
-        }
-        bookMetadataCache = makeUniqueNoThrow<BookMetadataCache>(cachePath);
-        if (!bookMetadataCache) {
-          LOG_ERR("EBP", "OOM: TXT/MD metadata cache");
-          return false;
-        }
-        return Txt::buildTxtCache(filepath, cachePath, bookMetadataCache);
-      }
-      LOG_DBG("EBP", "Loaded TXT/MD from cache: %s", filepath.c_str());
-      return true;
-    }
     if (!skipLoadingCss) {
       const CssParser::CacheStatus cacheStatus = cssParser->inspectCache();
       CssParser::CacheLoadResult cacheLoadResult = CssParser::CacheLoadResult::Invalid;
@@ -545,10 +509,6 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss) {
   // If we didn't load from cache above and we aren't allowed to build, fail now
   if (!buildIfMissing) {
     return false;
-  }
-
-  if (Txt::isTxtOrMd(filepath)) {
-    return Txt::buildTxtCache(filepath, cachePath, bookMetadataCache);
   }
 
   // Cache doesn't exist or is invalid, build it
@@ -654,11 +614,6 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss) {
 bool Epub::loadMetadata(std::string& title, std::string& author) {
   title.clear();
   author.clear();
-
-  if (Txt::isTxtOrMd(filepath)) {
-    title = utf8ComposeNfc(FsHelpers::getFileNameWithoutExtension(filepath));
-    return true;
-  }
 
   auto metadataCache = makeUniqueNoThrow<BookMetadataCache>(cachePath);
   if (metadataCache && metadataCache->load()) {
@@ -864,11 +819,6 @@ bool Epub::generateCoverBmp(bool cropped, bool originalThresholds) const {
     return false;
   }
 
-  if (Txt::isTxtOrMd(filepath)) {
-    return Txt::convertCoverImageToBmp(coverImageHref, getCoverBmpPath(cropped, originalThresholds), 0, cropped,
-                                       originalThresholds);
-  }
-
   if (FsHelpers::hasJpgExtension(coverImageHref)) {
     LOG_DBG("EBP", "Generating BMP from JPG cover image (%s mode%s)", cropped ? "cropped" : "fit",
             originalThresholds ? ", original thresholds" : "");
@@ -961,10 +911,6 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
     return false;
   }
 
-  if (Txt::isTxtOrMd(filepath)) {
-    return Txt::convertCoverImageToBmp(coverImageHref, getThumbBmpPath(height), height);
-  }
-
   if (FsHelpers::hasJpgExtension(coverImageHref)) {
     LOG_DBG("EBP", "Generating thumb BMP from JPG cover image");
     const auto coverJpgTempPath = getCachePath() + "/.cover.jpg";
@@ -1047,38 +993,6 @@ uint8_t* Epub::readItemContentsToBytes(const std::string& itemHref, size_t* size
 
   const std::string path = FsHelpers::normalisePath(itemHref);
 
-  // Decode encrypted entries on demand in memory.
-  if (decryptor && decryptor->isEncrypted(path)) {
-    const size_t plainSize = decryptor->decryptedSize(path);
-    if (plainSize > SIZE_MAX - (trailingNullByte ? 1 : 0)) return nullptr;
-    const size_t total = plainSize + (trailingNullByte ? 1 : 0);
-    uint8_t* content = static_cast<uint8_t*>(malloc(total > 0 ? total : 1));
-    if (!content) {
-      LOG_ERR("EBP", "insufficient memory for %s (%u bytes)", path.c_str(), static_cast<unsigned>(total));
-      return nullptr;
-    }
-    struct BufferSink {
-      uint8_t* data;
-      size_t capacity;
-      size_t written;
-    } state{content, plainSize, 0};
-    auto append = [](void* context, const uint8_t* data, size_t size) {
-      auto* target = static_cast<BufferSink*>(context);
-      if (size > target->capacity - target->written) return false;
-      memcpy(target->data + target->written, data, size);
-      target->written += size;
-      return true;
-    };
-    if (!decryptor->decryptToSink(path, append, &state) || state.written != plainSize) {
-      free(content);
-      LOG_ERR("EBP", "content read failed for %s", path.c_str());
-      return nullptr;
-    }
-    if (trailingNullByte) content[plainSize] = 0;
-    if (size) *size = plainSize;
-    return content;
-  }
-
   const auto content = ZipFile(filepath).readFileToMemory(path.c_str(), size, trailingNullByte);
   if (!content) {
     LOG_DBG("EBP", "Failed to read item %s", path.c_str());
@@ -1095,22 +1009,7 @@ bool Epub::readItemContentsToStream(const std::string& itemHref, Print& out, con
     return false;
   }
 
-  if (Txt::isTxtOrMd(filepath)) {
-    return Txt::streamTxtToHtml(filepath, out);
-  }
-
   const std::string path = FsHelpers::normalisePath(itemHref);
-
-  if (decryptor && decryptor->isEncrypted(path)) {
-    auto append = [](void* context, const uint8_t* data, size_t size) {
-      return static_cast<Print*>(context)->write(data, size) == size;
-    };
-    if (!decryptor->decryptToSink(path, append, &out)) {
-      LOG_ERR("EBP", "content read failed for %s", path.c_str());
-      return false;
-    }
-    return true;
-  }
 
   return ZipFile(filepath).readFileToStream(path.c_str(), out, chunkSize, allowEarlyStop);
 }
@@ -1132,14 +1031,6 @@ bool Epub::extractItemToFile(const std::string& itemHref, const std::string& des
 }
 
 bool Epub::getItemSize(const std::string& itemHref, size_t* size) const {
-  if (Txt::isTxtOrMd(filepath)) {
-    HalFile f;
-    if (Storage.openFileForRead("EBP", filepath, f)) {
-      if (size) *size = f.size();
-      return true;
-    }
-    return false;
-  }
   const std::string path = FsHelpers::normalisePath(itemHref);
   return ZipFile(filepath).getInflatedFileSize(path.c_str(), size);
 }

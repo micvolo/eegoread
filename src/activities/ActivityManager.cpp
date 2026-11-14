@@ -1,6 +1,5 @@
 #include "ActivityManager.h"
 
-#include <BlePageTurner.h>
 #include <BoardConfig.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
@@ -24,7 +23,6 @@
 #include "library/LibraryListActivity.h"
 #include "network/UsbDriveActivity.h"
 #include "reader/ReaderActivity.h"
-#include "reader/RemoteTurnGate.h"
 #include "sudoku/SudokuActivity.h"
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
@@ -125,12 +123,6 @@ void ActivityManager::loop() {
   }
 
   while (pendingAction != PendingAction::None) {
-    // The page turner's radio gives its heap back before the next screen allocates. Its teardown
-    // can span loop passes and runs outside the render lock.
-    if (pendingAction != PendingAction::ReplaceForSleep &&
-        !bleturner::beforeScreenChange(0, pendingActivity && pendingActivity->isReaderActivity())) {
-      return;
-    }
     if (pendingAction == PendingAction::Pop) {
       RenderLock lock;
 
@@ -350,49 +342,6 @@ bool ActivityManager::isReaderActivity() const {
   return std::any_of(stackActivities.begin(), stackActivities.end(),
                      [](const auto& activity) { return activity->isReaderActivity(); }) ||
          (currentActivity && currentActivity->isReaderActivity());
-}
-
-bool ActivityManager::isForegroundReader() const {
-  return pendingAction == PendingAction::None && currentActivity && currentActivity->isReaderActivity();
-}
-
-bool ActivityManager::isRemoteReaderContext() const {
-  return pendingAction == PendingAction::None && currentActivity && currentActivity->acceptsRemoteInput();
-}
-
-bool ActivityManager::remoteClick(const RemoteButton button) {
-  if (!isRemoteReaderContext() || RenderLock::peek() || requestedUpdate.load()) return false;
-  return mappedInput.injectRemoteClick(button);
-}
-
-bool ActivityManager::isForegroundHomeShown() const {
-  return pendingAction == PendingAction::None && currentActivity && currentActivity->name == "Home" &&
-         paintedVisit.load(std::memory_order_acquire) == screenVisit;
-}
-
-bool ActivityManager::remoteShortcut(const bool readerMenu) {
-  if (!isForegroundReader()) return false;
-  auto* reader = static_cast<ReaderActivity*>(currentActivity.get());
-  if (!remoteTurnAccepted(reader->pageRendered.load(std::memory_order_acquire), RenderLock::peek(),
-                          reader->inputOverPage())) {
-    return false;
-  }
-  return reader->remoteShortcut(readerMenu);
-}
-
-bool ActivityManager::remoteTurn(const bool forward, const bool chapter) {
-  if (!isRemoteReaderContext() || mappedInput.hasRemoteClick()) return false;
-  auto* reader = isForegroundReader() ? static_cast<ReaderActivity*>(currentActivity.get()) : nullptr;
-  if (!reader || reader->inputOverPage()) {
-    return !chapter && remoteClick(forward ? RemoteButton::Next : RemoteButton::Previous);
-  }
-  if (!remoteTurnAccepted(reader->pageRendered.load(std::memory_order_acquire), RenderLock::peek(),
-                          reader->inputOverPage())) {
-    return false;
-  }
-  const bool turned = chapter ? reader->skipPages(forward ? 1 : -1) : reader->pageTurn(forward);
-  if (turned) requestUpdate();
-  return turned;
 }
 
 bool ActivityManager::handleForcedRefresh() { return currentActivity && currentActivity->handleForcedRefresh(); }

@@ -110,10 +110,12 @@ part of the firmware. Details in `sim/README.md`.
 
 Measure before and after; keep a change only if a number moves.
 
-- Size: `./eegoread size`. Baseline 2026-11-13: app 5.19 MB of 6.25 MB
-  (81%), static RAM 108 KB (34%). Largest groups: built-in font bitmaps
-  ~1.1 MB, i18n (`custom_i18n_builtin_langs = all`) ~420 KB, hyphenation
-  tries ~340 KB (German alone 201 KB).
+- Size: `./eegoread size`. Baseline 2026-11-14 (after stripping all
+  unreachable code, BLE, Wi-Fi, DRM, network libs): app 2.61 MB of 6.25 MB
+  (41%), static RAM 68 KB (21%). Largest group: Literata bitmaps ~830 KB;
+  i18n (it/en) 5 KB, hyphenation (it/en) 28 KB.
+- There is no settings UI and no network: device behaviour is forced in
+  `src/main.cpp`; only language, frontlight and sleep timeout persist.
 - Speed: time on the device with `LOG_INF` + `millis()` and `./eegoread log`;
   raise `LOG_LEVEL` in `platformio.ini` only while measuring.
 - Build: a no-op `pio run` costs ~28 s (scripts + dependency scan); `flash`

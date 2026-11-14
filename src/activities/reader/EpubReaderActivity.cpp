@@ -1,6 +1,5 @@
 #include "EpubReaderActivity.h"
 
-#include <BlePageTurner.h>
 #include <Epub/Page.h>
 #include <Epub/blocks/TextBlock.h>
 #include <FontCacheManager.h>
@@ -21,7 +20,6 @@
 #include <iterator>
 #include <limits>
 
-#include "ChapterBuildGate.h"
 #include "EegoreadSettings.h"
 #include "EegoreadState.h"
 #include "EpubReaderChapterSelectionActivity.h"
@@ -63,8 +61,6 @@ EpubReaderActivity::~EpubReaderActivity() {
   ImageBlock::setExtractor(nullptr, nullptr);
   // ActivityManager destroys activities with its RenderLock already held;
   // taking another here self-deadlocks (renderingMutex is non-recursive).
-  // A radio still stopped for this book's build may start again in the next one.
-  if (radioReleasedForBuild.load()) bleturner::afterPaint();
 
   if (footnoteDepth > 0 && epub) saveLinkStack();
 
@@ -218,32 +214,6 @@ void EpubReaderActivity::openReaderMenu() {
       });
 }
 
-// Runs on the render task, under its lock, right before every chapter build. The page turner's
-// radio holds about 50 KB while it runs, and no heap figure taken before a build tells whether the
-// build fits next to it (X3: with the radio up, 55 KB free and a 47 KB block, a 6 KB chapter ran
-// out of memory). So the radio stops for every build and starts again once the chapter is built
-// and its page is shown. A radio that did not stop within the module's 3 s, or a start still
-// settling, usually lets go soon after: the build waits up to BUILD_ROOM_WAIT_MS more, then is
-// refused rather than run next to it. The stop finishes on the main loop (the module's tick) and
-// the start on its own task; neither needs the render lock this task holds.
-bool EpubReaderActivity::makeRoomForChapterBuild() {
-  bool asked = false;
-  const auto roomMade = [this, &asked] {
-    // The first ask stops the radio. A later one asks again only once a start that was still
-    // settling has left the radio up.
-    if (!radioReleasedForBuild.load() && (!asked || !bleturner::status().starting)) {
-      radioReleasedForBuild = bleturner::beforeChapterBuild() != bleturner::BuildRelease::NotHeld;
-    }
-    asked = true;
-    return chapterBuildMayRun(bleturner::status());
-  };
-  const auto nowMs = [] { return static_cast<uint32_t>(millis()); };
-  const auto nap = [](const uint32_t ms) { delay(ms); };
-  if (waitForBuildRoom(roomMade, nowMs, nap, BUILD_ROOM_WAIT_MS, BUILD_ROOM_STEP_MS)) return true;
-  LOG_ERR("ERS", "Bluetooth radio still holds the heap after %u ms; chapter build refused",
-          static_cast<unsigned>(BUILD_ROOM_WAIT_MS));
-  return false;
-}
 
 bool EpubReaderActivity::buildTickHeapGate() {
   const size_t freeHeap = ESP.getFreeHeap();
@@ -300,7 +270,7 @@ void EpubReaderActivity::pageIndexTick() {
   // Only after the page has been on screen a while: page turns stay instant.
   if (lastRenderCompleteMs == 0 || millis() - lastRenderCompleteMs < PAGE_INDEX_IDLE_MS) return;
   RenderLock lock(RenderLock::Mode::Try);
-  if (!lock.ownsLock() || bleturner::holdsHeap()) return;
+  if (!lock.ownsLock()) return;
   if (buttonContactClosed() || anyButtonPressed() || pendingManualTurn != 0 || !buildTickHeapGate()) return;
   const ReaderRenderSpec spec = SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight);
   // An image probe borrows the framebuffer; the panel still shows the page, so
@@ -357,23 +327,6 @@ void EpubReaderActivity::loop() {
 
   rememberBookOnceRendered();
 
-  // The radio stopped for a chapter build: once the render task has let go of the lock, that page
-  // is on screen; once the build tick below has finished the chapter, no parser is left alive and
-  // the radio may start again.
-  if (radioReleasedForBuild.load()) {
-    RenderLock lock(RenderLock::Mode::Try);
-    if (lock.ownsLock() && !(section && section->isBuilding())) {
-      radioReleasedForBuild = false;
-      bleturner::afterPaint();
-    }
-  }
-
-  // The remote linked, or failed to, after the status bar showed its note: paint the page again.
-  {
-    RenderLock lock(RenderLock::Mode::Try);
-    if (lock.ownsLock() && linkNoteTitle.repaint(bleturner::linkNote())) requestUpdate();
-  }
-
   // Someone else turned the screen while this reader was stacked (the control
   // center's orientation tile). Reflow before the next render, or the page
   // would be drawn with a layout built for the previous frame size.
@@ -412,7 +365,7 @@ void EpubReaderActivity::loop() {
     // Never next to the radio: once the reader reaches the watermark, the build starts in
     // renderBook(), which stops the radio first.
     if (lock.ownsLock() && section && !section->isBuilding() && section->isPartial() && buildViewportWidth > 0 &&
-        !partialRebuildStartFailed && !bleturner::holdsHeap() &&
+        !partialRebuildStartFailed &&
         section->currentPage + PARTIAL_REBUILD_START_MARGIN >= static_cast<int>(section->pageCount)) {
       const ReaderRenderSpec buildSpec = SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight);
       if (!section->startBuild(buildSpec)) {
@@ -565,7 +518,6 @@ void EpubReaderActivity::applyOrientation(const uint8_t orientation) {
 bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
   if (!section) return false;
   // A "Bluetooth failed" note has been read: the page this turn paints shows the title again.
-  bleturner::acknowledgeLinkNote();
   {
     RenderLock lock;
     clearDeferredReposition();
@@ -607,7 +559,6 @@ bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
 
 bool EpubReaderActivity::skipPages(int amount) {
   if (!section) return false;
-  bleturner::acknowledgeLinkNote();
   if (amount > 0) {
     RenderLock lock;
     nextPageNumber = 0;
@@ -629,12 +580,6 @@ bool EpubReaderActivity::skipPages(int amount) {
   return false;
 }
 
-bool EpubReaderActivity::remoteShortcut(const bool readerMenu) {
-  if (!section || !readerMenu) return false;
-  openReaderMenu();
-  return true;
-}
-
 bool EpubReaderActivity::isAtEndOfBook() const { return epub && currentSpineIndex >= epub->getSpineItemsCount(); }
 
 void EpubReaderActivity::onReturnFromEndOfBook() {
@@ -650,7 +595,7 @@ void EpubReaderActivity::onReturnFromEndOfBook() {
 // parser alive). Not while the radio holds the heap, and not in a spine whose background build
 // failed.
 bool EpubReaderActivity::backgroundBuildWanted() const {
-  return section && section->isBuilding() && !bleturner::holdsHeap() && currentSpineIndex != backgroundBuildFailedSpine;
+  return section && section->isBuilding() && currentSpineIndex != backgroundBuildFailedSpine;
 }
 
 bool EpubReaderActivity::skipLoopDelay() {
@@ -663,9 +608,6 @@ bool EpubReaderActivity::skipLoopDelay() {
 void EpubReaderActivity::renderBook() {
   currentPageLinks.clear();
   if (!epub) return;
-  // A radio start in flight takes ~50 KB while the stack comes up: the page waits for it rather than
-  // take the heap beside it (X3: abort() in a page restore at free 22,676 B). About 20 ms, once a visit.
-  bleturner::settleStart();
 
   const auto showBuildError = [this](const char* message = nullptr) {
     renderer.clearScreen();
@@ -732,11 +674,6 @@ void EpubReaderActivity::renderBook() {
         const auto popupFn = [this]() {
           if (renderer.hasFrameBuffer()) GUI.drawPopup(renderer, tr(STR_INDEXING));
         };
-        if (!makeRoomForChapterBuild()) {
-          section.reset();
-          showBuildError(tr(STR_BT_BUILD_REFUSED));
-          return;
-        }
         GfxRenderer::FrameBufferLoan loan(renderer);
         if (!section->createSectionFile(renderSpec, popupFn)) {
           LOG_ERR("ERS", "Failed to persist page data to SD");
@@ -782,12 +719,6 @@ void EpubReaderActivity::renderBook() {
             if (auto* fcm = renderer.getFontCacheManager()) {
               fcm->releaseSdFontCaches();
             }
-          }
-          if (!makeRoomForChapterBuild()) {
-            section.reset();
-            buildPopupPending = false;
-            showBuildError(tr(STR_BT_BUILD_REFUSED));
-            return;
           }
           LOG_DBG("ERS", "Heap before section build: %u (max block %u)", (unsigned)ESP.getFreeHeap(),
                   (unsigned)ESP.getMaxAllocHeap());
@@ -856,12 +787,6 @@ void EpubReaderActivity::renderBook() {
   }
 
   // The two loops below build on until the page to show exists.
-  if ((section->isPartial() || section->isBuilding()) && section->currentPage >= static_cast<int>(section->pageCount) &&
-      !makeRoomForChapterBuild()) {
-    section.reset();
-    showBuildError(tr(STR_BT_BUILD_REFUSED));
-    return;
-  }
   if (section->isPartial() && section->currentPage >= static_cast<int>(section->pageCount)) {
     GUI.drawPopup(renderer, tr(STR_INDEXING));
     pagesUntilFullRefresh = 1;
@@ -1290,17 +1215,7 @@ void EpubReaderActivity::renderStatusBar() const {
   int textYOffset = 0;
   const auto sb = SETTINGS.statusBarSpec();
 
-  const auto note = linkNoteTitle.draw(sb.showsTitle(), bleturner::linkNote());
-  if (note == bleturner::LinkNote::Connected) {
-    const auto peer = bleturner::linked();
-    char connected[64];
-    snprintf(connected, sizeof(connected), tr(STR_BT_CONNECTED_TO), peer.name[0] != '\0' ? peer.name : peer.addr);
-    title = connected;
-  } else if (note == bleturner::LinkNote::LowMemory) {
-    title = tr(STR_BT_LOW_MEMORY);
-  } else if (note != bleturner::LinkNote::None) {
-    title = note == bleturner::LinkNote::Connecting ? tr(STR_BT_CONNECTING) : tr(STR_BT_FAILED);
-  } else if (sb.titleMode == EegoreadSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
+  if (sb.titleMode == EegoreadSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
     title = tr(STR_UNNAMED);
     if (epub) {
       const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);

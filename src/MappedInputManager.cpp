@@ -15,7 +15,6 @@
 namespace fui = freeink::ui;
 
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
-  remoteInput.reset();
   gpio.update();
   const bool pagePressed =
       SETTINGS.vibration == EegoreadSettings::VIBRATION_TOUCH_PAGE && gpio.wasCapacitivePagePressed();
@@ -379,23 +378,13 @@ bool MappedInputManager::wasPowerConfirmClick() const {
 }
 #endif
 
-bool MappedInputManager::injectRemoteClick(const RemoteButton button) {
-  if (gpio.wasAnyPressed() || gpio.wasAnyReleased() || isPressed(Button::Confirm) || isPressed(Button::Back))
-    return false;
-  return remoteInput.click(button);
-}
-
 bool MappedInputManager::wasPressed(const Button button) const {
   if (button == Button::Back && (homeAction == HomeButtonAction::Back || wasBackGesture())) return true;
-  if (button == Button::NavNext && numberButtons && remoteInput.button == RemoteButton::Next) return true;
-  if (button == Button::NavPrevious && numberButtons && remoteInput.button == RemoteButton::Previous) return true;
   return mapButton(button, &HalGPIO::wasPressed);
 }
 
 bool MappedInputManager::wasReleased(const Button button) const {
   if (button == Button::Back && (homeAction == HomeButtonAction::Back || wasBackGesture())) return true;
-  if (button == Button::NavNext && numberButtons && remoteInput.button == RemoteButton::Next) return true;
-  if (button == Button::NavPrevious && numberButtons && remoteInput.button == RemoteButton::Previous) return true;
   return mapButton(button, &HalGPIO::wasReleased);
 }
 
@@ -431,7 +420,7 @@ bool MappedInputManager::isPressed(const Button button) const { return mapButton
 
 unsigned long MappedInputManager::getHeldTime() const {
   // A mapped action has its own meaning, independent of the contact duration.
-  if (hasRemoteClick() || homeAction != HomeButtonAction::Ignore) return 0;
+  if (homeAction != HomeButtonAction::Ignore) return 0;
   if (!gpio.wasAnyPressed() && !gpio.wasAnyReleased() && touchHeldOverrideValid &&
       millis() - touchHeldOverrideAt <= TOUCH_HELD_OVERRIDE_WINDOW_MS) {
     return touchHeldOverrideMs;

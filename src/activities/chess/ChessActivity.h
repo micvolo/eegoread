@@ -20,7 +20,6 @@ class ChessActivity final : public Activity, private UiAppHost {
   void prepareForSleep() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool acceptsRemoteInput() const override { return routingReady(); }
 
  private:
   enum Action : freeink::ui::ActionId { Board = 1, New, Undo };

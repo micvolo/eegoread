@@ -43,20 +43,13 @@ list(FILTER LIB_SOURCES EXCLUDE REGEX "/lib/miniz/third_party/")  # #included by
 # expat: only the three translation units (the rest are #included).
 list(FILTER LIB_SOURCES EXCLUDE REGEX "/lib/expat/xmltok_(impl|ns)\\.c$")
 
-# Replaced by sim/hal stubs: network servers, OTA/flash and USB-JTAG plumbing.
-list(FILTER APP_SOURCES EXCLUDE REGEX "/src/network/(EegoreadWebServer|WebDAVHandler|OtaUpdater|FirmwareFlasher|OtaBootSwitch)\\.cpp$")
 list(FILTER APP_SOURCES EXCLUDE REGEX "/src/platform/UsbSerialJtagHandoff\\.cpp$")
 
 set(SDK_LIBS
   assets/ImageToneMapper
   assets/ProgressiveJpeg
-  book/ContentProtection
   font/FreeInkFont
   ui/FreeInkUI
-  network/CatalogList
-  network/JsonSax
-  network/Opds
-  network/SecureNet
   hardware/MemoryManager
 )
 set(SDK_SOURCES)
@@ -64,7 +57,6 @@ foreach(l ${SDK_LIBS})
   file(GLOB_RECURSE s CONFIGURE_DEPENDS ${SDK}/${l}/src/*.cpp ${SDK}/${l}/src/*.c)
   list(APPEND SDK_SOURCES ${s})
 endforeach()
-list(FILTER SDK_SOURCES EXCLUDE REGEX "/WolfsslCrypto\\.cpp$")
 
 set(THIRD_PARTY_SOURCES
   ${LIBDEPS}/PNGdec/src/PNGdec.cpp
@@ -77,7 +69,6 @@ set(THIRD_PARTY_SOURCES
   ${LIBDEPS}/PNGdec/src/zutil.c
   ${LIBDEPS}/JPEGDEC/src/JPEGDEC.cpp
   ${LIBDEPS}/AnimatedGIF/src/AnimatedGIF.cpp
-  ${LIBDEPS}/QRCode/src/qrcode.c
 )
 
 file(GLOB SIM_SOURCES CONFIGURE_DEPENDS ${SIM}/hal/*.cpp ${SIM}/host/*.cpp)
@@ -116,7 +107,6 @@ list(APPEND INCLUDES
   ${LIBDEPS}/PNGdec/src
   ${LIBDEPS}/JPEGDEC/src
   ${LIBDEPS}/AnimatedGIF/src
-  ${LIBDEPS}/QRCode/src
 )
 target_include_directories(eegoread-sim PRIVATE ${INCLUDES})
 

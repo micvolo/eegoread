@@ -3,7 +3,6 @@
 #include <BoardConfig.h>
 #include <Logging.h>
 #include <PowerManager.h>
-#include <WiFi.h>
 #include <esp_sleep.h>
 #include <soc/soc_caps.h>
 
@@ -45,12 +44,6 @@ void HalPowerManager::begin() {
 void HalPowerManager::setPowerSaving(bool enabled) {
   if (normalFreq <= 0) {
     return;  // invalid state
-  }
-
-  auto wifiMode = WiFi.getMode();
-  if (wifiMode != WIFI_MODE_NULL) {
-    // Wifi is active, force disabling power saving
-    enabled = false;
   }
 
   // Held across the check and the switch: a Lock taken in between would find full speed, do
