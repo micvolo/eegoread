@@ -468,11 +468,8 @@ int EpubReaderChapterSelectionActivity::drawReadingGrid(UiScreen& screen, const 
   return height;
 }
 
-// A short band: the title keeps its place, the band ends just below it.
 Rect EpubReaderChapterSelectionActivity::headerRect() const {
-  Rect rect = UITheme::getInstance().getHeaderRect(renderer, false, false);
-  rect.height = HEADER_BAND;
-  return rect;
+  return UITheme::getInstance().getHeaderRect(renderer, false, false);
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {

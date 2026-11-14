@@ -79,7 +79,8 @@ const ThemeMetrics& UITheme::getMetrics() const {
   if (!metricsValid || touch != metricsForTouch) {
     adjustedMetrics = *currentMetrics;
     adjustedMetrics.topPadding = 0;
-    adjustedMetrics.headerHeight = 80;
+    // A compact title band; the optional clock still needs its own strip.
+    adjustedMetrics.headerHeight = SETTINGS.clockShowInHeader ? 80 : 64;
     adjustedMetrics.popupCornerRadius = 18;
     if (touch) {
       adjustedMetrics.buttonHintsHeight = 0;

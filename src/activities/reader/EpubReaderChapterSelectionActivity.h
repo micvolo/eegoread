@@ -71,7 +71,6 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
     int total = 0;            // height of the whole sheet
   } layout;
   int scrollY = 0;
-  static constexpr int HEADER_BAND = 80;
   Rect headerRect() const;
   int viewportHeight = 0;  // set by the render task, read by input
   int firstTappable = 0;   // rows cut above the viewport do not take taps
