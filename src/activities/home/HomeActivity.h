@@ -23,8 +23,11 @@ class HomeActivity final : public UiListActivity {
   std::string coverPath;
   HomeCoverCache coverCache;
   int coverHeight = 0;
-  freeink::ui::ListItem rows[5]{};
-  int listCount() const override { return continuePath.empty() ? 4 : 5; }
+  static constexpr int MENU_COUNT = 4;
+  static constexpr freeink::ui::ActionId ACTION_BOOK = ACTION_USER;
+  freeink::ui::ListItem rows[MENU_COUNT]{};
+  int listCount() const override { return MENU_COUNT; }
+  static void bookTrampoline(const freeink::ui::ActionEvent& event, void* user);
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onBackButton() override {}
