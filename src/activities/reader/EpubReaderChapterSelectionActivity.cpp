@@ -302,13 +302,15 @@ void EpubReaderChapterSelectionActivity::measureLayout(UiScreen& screen, const f
 
 void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  // Content: the safe area minus the header band drawChrome paints the title in.
+  // No button hints on a touch panel: the sheet runs to the screen's edge.
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  const Rect header = headerRect();
+  // The viewport starts just under the title: the air the full header band
+  // kept above the content is now room the sheet scrolls into.
   screen.setContentMarginFromScreen(fui::Insets{
-      static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
+      static_cast<int16_t>(header.y + header.height + metrics.verticalSpacing),
       static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   if (!epub) {
     return;
@@ -466,8 +468,15 @@ int EpubReaderChapterSelectionActivity::drawReadingGrid(UiScreen& screen, const 
   return height;
 }
 
+// A short band: the title keeps its place, the band ends just below it.
+Rect EpubReaderChapterSelectionActivity::headerRect() const {
+  Rect rect = UITheme::getInstance().getHeaderRect(renderer, false, false);
+  rect.height = HEADER_BAND;
+  return rect;
+}
+
 void EpubReaderChapterSelectionActivity::drawChrome() {
   // The book title moves into the body; the header names the section.
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
+  GUI.drawHeader(renderer, headerRect(),
                  bookInfo ? tr(STR_BOOK_INFO) : tr(STR_SELECT_CHAPTER));
 }
