@@ -1052,6 +1052,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
   }
   const auto tDisplay = millis();
+  { extern void wakeMark(const char*); wakeMark("pageShown"); }
 
   if (tiledGrayscale) {
     constexpr int STRIP_ROWS = 80;

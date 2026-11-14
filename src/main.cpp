@@ -387,7 +387,16 @@ void setupDisplayAndFonts(bool seamless = false) {
   LOG_DBG("MAIN", "Fonts setup");
 }
 
+// TEMP wake timing
+const char* wakeMarkNames[16];
+unsigned long wakeMarkTimes[16];
+int wakeMarkCount = 0;
+void wakeMark(const char* name) {
+  if (wakeMarkCount < 16) { wakeMarkNames[wakeMarkCount] = name; wakeMarkTimes[wakeMarkCount++] = millis(); }
+}
+
 void setup() {
+  wakeMark("setup");
   BoardConfig::holdPowerRails();
 
 #ifdef ENABLE_SERIAL_LOG
@@ -421,6 +430,7 @@ void setup() {
   // power first; finish touch setup before routing any activity or polling input.
   const bool deferTouch = BoardConfig::isEegoA4() && esp_reset_reason() == ESP_RST_DEEPSLEEP;
   gpio.begin(deferTouch);
+  wakeMark("gpio");
   powerManager.begin();
 
   const auto wakeupReason = gpio.getWakeupReason();
@@ -443,6 +453,7 @@ void setup() {
 
   // SD Card Initialization
   // We need 6 open files concurrently when parsing a new chapter
+  wakeMark("preSD");
   if (!Storage.begin()) {
     LOG_ERR("MAIN", "SD card initialization failed");
     if (deferTouch) gpio.beginTouch();
@@ -464,6 +475,7 @@ void setup() {
   if (gpio.hasTouch()) {
     SETTINGS.readerMenuStyle = EegoreadSettings::READER_MENU_TOOLBAR;
   }
+  wakeMark("sd+state");
   SETTINGS.loadFromFile();
   SETTINGS.fontPointSize = 16;
   SETTINGS.paragraphAlignment = EegoreadSettings::JUSTIFIED;
@@ -582,7 +594,9 @@ void setup() {
   bool allowFastInitialReaderRefresh = false;
   bool needsWakeRefresh = false;
 
+  wakeMark("preDisplay");
   setupDisplayAndFonts(resume != BootResume::Splash);
+  wakeMark("display");
 
   switch (resume) {
     case BootResume::Silent:
@@ -611,6 +625,7 @@ void setup() {
           // old plane so the feedback needs only one fast differential pass.
           if (BoardConfig::isEegoA4() && retainedFrameReady) renderer.cleanupGrayscaleWithFrameBuffer();
           GUI.drawPopup(renderer, tr(STR_WAKING_UP));
+          wakeMark("popup");
         }
       }
       break;
@@ -621,6 +636,7 @@ void setup() {
 
   if (deferTouch) {
     gpio.beginTouch();
+    wakeMark("touchReady");
   }
 
   // Output polarity is resolved per render by ActivityManager (night mode
@@ -668,6 +684,7 @@ void setup() {
     gpio.update();
   }
 
+  wakeMark("setupEnd");
   allowSleepAt = millis() + 2000;
 }
 
@@ -678,6 +695,11 @@ void loop() {
 
   gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == EegoreadSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.update();
+  static bool wakePrinted = false;
+  if (!wakePrinted && millis() > 9000) {
+    wakePrinted = true;
+    for (int i = 0; i < wakeMarkCount; i++) LOG_ERR("WAKE", "%-12s %lu", wakeMarkNames[i], wakeMarkTimes[i]);
+  }
 
 
   if (activityManager.requiresExclusiveStorageLoop()) {
