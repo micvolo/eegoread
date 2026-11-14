@@ -13,6 +13,7 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   struct BookInfo {
     int currentPage;
     int chapterPages;
+    int bookPage;
     int estimatedBookPages;
     int progressPercent;
   };
@@ -37,14 +38,18 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   int windowCount = 0;
   void refreshTocWindow(int start);
 
-  // Rows above the chapters: reading, the book, the author, recommendations.
+  // Rows above the chapters: the book, the author, recommendations. Reading
+  // progress is not a row: drawReadingGrid() sets it above the first page.
   struct InfoRow {
     std::string label;
     std::string subtitle;
     const char* heading = nullptr;
+    bool gapBefore = false;
     bool bold = false;
     uint8_t maxLines = 1;
   };
+  std::string chapterTitle;
+  void drawReadingGrid(UiScreen& screen);
   std::vector<InfoRow> info;
   int infoRows = 0;
   void buildInfoRows();
@@ -54,6 +59,9 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   void activateIndex(int index) override;
   // Back cancels with a result; a missing epub swallows everything past Back.
   bool handleButtons() override;
+  // One row less than a page: the last full row stays on top, so a swipe
+  // shows where the text continues from.
+  int swipeRows(const int pageRows) const override { return pageRows > 1 ? pageRows - 1 : 1; }
   // Header is drawn inside the safe area (not full-width like the base).
   void drawChrome() override;
 

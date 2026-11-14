@@ -54,38 +54,32 @@ void EpubReaderChapterSelectionActivity::onEnter() {
 void EpubReaderChapterSelectionActivity::buildInfoRows() {
   info.clear();
   const char* heading = nullptr;
+  bool gap = false;
   auto add = [&](std::string label, std::string subtitle = {}, const uint8_t maxLines = 1, const bool bold = false) {
     if (label.empty()) return;
     InfoRow row;
     row.label = std::move(label);
     row.subtitle = std::move(subtitle);
     row.heading = heading;
+    row.gapBefore = gap;
     row.bold = bold;
     row.maxLines = maxLines;
     info.push_back(std::move(row));
     heading = nullptr;
+    gap = false;
   };
   constexpr uint8_t PARAGRAPH = 16;
   char part[128];
 
-  if (bookInfo) {
-    heading = tr(STR_READING_HEADING);
-    snprintf(part, sizeof(part), tr(STR_BOOK_PROGRESS_PERCENT), bookInfo->progressPercent);
-    add(part);
-    if (bookInfo->estimatedBookPages > 0) {
-      snprintf(part, sizeof(part), tr(STR_BOOK_ESTIMATED_PAGES), bookInfo->estimatedBookPages);
-      add(part);
-    }
-    if (bookInfo->chapterPages > 0) {
-      snprintf(part, sizeof(part), tr(STR_CHAPTER_PAGE_POSITION), bookInfo->currentPage, bookInfo->chapterPages);
-      add(part);
-    }
+  chapterTitle.clear();
+  if (bookInfo && currentTocIndex >= 0 && currentTocIndex < epub->getTocItemsCount()) {
+    chapterTitle = epub->getTocItem(currentTocIndex).title;
   }
 
   Epub::BookNotes notes;
   epub->loadBookNotes(notes);
 
-  heading = tr(STR_BOOK_HEADING);
+  // The bold title and the bold author name open their sections: no headings.
   add(epub->getTitle(), epub->getAuthor(), 4, true);
   std::string facts = notes.year;
   auto join = [&facts](const std::string& piece) {
@@ -103,7 +97,7 @@ void EpubReaderChapterSelectionActivity::buildInfoRows() {
   add(std::move(notes.anecdote), {}, PARAGRAPH);
 
   if (!notes.authorBio.empty() || !notes.authorLife.empty()) {
-    heading = tr(STR_AUTHOR_HEADING);
+    gap = true;
     add(epub->getAuthor(), std::move(notes.authorLife), 2, true);
     add(std::move(notes.authorBio), {}, PARAGRAPH);
   }
@@ -151,6 +145,7 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
       item.label = row.label.c_str();
       if (!row.subtitle.empty()) item.subtitle = row.subtitle.c_str();
       item.sectionHeading = row.heading;
+      item.gapBefore = row.gapBefore;
       item.bold = row.bold;
       item.labelMaxLines = row.maxLines;
       item.enabled = false;
@@ -262,6 +257,8 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.sidePadding = screen.theme().headerSidePadding;
   props.rowInset = 0;
   syncListViewport(screen, props);
+  // The reading grid belongs to the first page only and scrolls away with it.
+  if (bookInfo && props.topIndex == 0) drawReadingGrid(screen);
   // Materialize the row window for the final viewport (syncListViewport just
   // applied follow/clamping to nav.top) and hand list() the window with its
   // absolute base index.
@@ -270,6 +267,79 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.itemsWindowCount = static_cast<uint16_t>(windowCount);
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
   screen.list(props);
+}
+
+// Where the reader is, set as a small grid of hairlines:
+//
+//   ─────────────────────────────
+//   128            │ 42%
+//   of 305 pages   │ read
+//   ─────────────────────────────
+//   Chapter title          3 / 12
+//   ─────────────────────────────
+//
+// Page and percentage carry the weight; the chapter sits beneath, smaller.
+void EpubReaderChapterSelectionActivity::drawReadingGrid(UiScreen& screen) {
+  const auto& theme = screen.theme();
+  auto& target = screen.target();
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+
+  fui::TextStyle figure = theme.bodyText;
+  figure.bold = true;
+  fui::TextStyle label = theme.smallText;
+  label.bold = false;
+  const int16_t figureHeight = target.lineHeight(figure.font);
+  const int16_t labelHeight = target.lineHeight(label.font);
+  const int16_t pad = theme.spaceLg;
+  const bool hasPage = bookInfo->bookPage > 0;
+  const bool hasChapter = !chapterTitle.empty() || bookInfo->chapterPages > 0;
+  const int16_t cellsHeight = static_cast<int16_t>(pad + figureHeight + labelHeight + pad);
+  const int16_t chapterHeight = hasChapter ? static_cast<int16_t>(pad + labelHeight + pad) : 0;
+
+  const fui::Rect band = screen.takeTop(static_cast<int16_t>(cellsHeight + chapterHeight + 2), theme.spaceLg * 3);
+  const int16_t left = static_cast<int16_t>(band.x + theme.headerSidePadding);
+  const int16_t right = static_cast<int16_t>(band.x + band.width - theme.headerSidePadding);
+  const int16_t width = static_cast<int16_t>(right - left);
+  auto rule = [&](const int16_t y) { target.fill(fui::Rect{left, y, width, 1}, ink); };
+
+  int16_t y = band.y;
+  rule(y);
+  const int16_t mid = static_cast<int16_t>(left + width / 2);
+  char figureText[24];
+  char labelText[64];
+  auto cell = [&](const int16_t x, const int16_t w, const char* big, const char* small) {
+    target.text(fui::Rect{x, static_cast<int16_t>(y + pad), w, figureHeight}, big, figure);
+    target.text(fui::Rect{x, static_cast<int16_t>(y + pad + figureHeight), w, labelHeight}, small, label);
+  };
+  const int16_t percentX = hasPage ? static_cast<int16_t>(mid + pad) : left;
+  if (hasPage) {
+    snprintf(figureText, sizeof(figureText), "%d", bookInfo->bookPage);
+    snprintf(labelText, sizeof(labelText), tr(STR_BOOK_PAGE_OF), bookInfo->estimatedBookPages);
+    cell(left, static_cast<int16_t>(mid - pad - left), figureText, labelText);
+    target.fill(fui::Rect{mid, static_cast<int16_t>(y + 1), 1, static_cast<int16_t>(cellsHeight)}, ink);
+  }
+  snprintf(figureText, sizeof(figureText), "%d%%", bookInfo->progressPercent);
+  cell(percentX, static_cast<int16_t>(right - percentX), figureText, tr(STR_BOOK_READ));
+  y = static_cast<int16_t>(y + 1 + cellsHeight);
+  rule(y);
+
+  if (hasChapter) {
+    const fui::Rect line{left, static_cast<int16_t>(y + 1 + pad), width, labelHeight};
+    int16_t pagesWidth = 0;
+    if (bookInfo->chapterPages > 0) {
+      snprintf(labelText, sizeof(labelText), "%d / %d", bookInfo->currentPage, bookInfo->chapterPages);
+      pagesWidth = target.measureText(label.font, labelText, label).width;
+      fui::TextStyle pages = label;
+      pages.align = fui::TextAlign::Right;
+      target.text(line, labelText, pages);
+    }
+    if (!chapterTitle.empty()) {
+      const int16_t titleWidth = static_cast<int16_t>(width - (pagesWidth > 0 ? pagesWidth + pad : 0));
+      target.text(fui::Rect{left, line.y, titleWidth, labelHeight}, chapterTitle.c_str(), label);
+    }
+    y = static_cast<int16_t>(y + 1 + chapterHeight);
+    rule(y);
+  }
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {

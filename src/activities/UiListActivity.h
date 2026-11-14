@@ -64,6 +64,9 @@ class UiListActivity : public Activity, protected UiAppHost {
   // variants. Return true when a button consumed the pass.
   virtual bool handleButtons();
   virtual void onBackButton() { finish(); }
+  // Rows a swipe moves the viewport, given the rows the last page drew.
+  // Default: a whole page.
+  virtual int swipeRows(const int pageRows) const { return pageRows; }
   // Header band, drawn before the app renders. Default paints GUI.drawHeader
   // with headerTitle(); override either for custom chrome.
   virtual const char* headerTitle() const { return nullptr; }
