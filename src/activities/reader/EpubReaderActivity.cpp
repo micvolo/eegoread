@@ -229,6 +229,7 @@ EpubReaderActivity::~EpubReaderActivity() {
   if (footnoteDepth > 0 && epub) saveLinkStack();
 
   section.reset();
+  pageIndex.reset(nullptr);  // suspends an in-progress chapter build to its partial file
   CLIPPINGS.unload();
   if (pendingReadFolderMove && epub) {
     const std::string srcPath = epub->getPath();
@@ -268,6 +269,7 @@ bool EpubReaderActivity::loadBook() {
     return false;
   }
   epub = std::move(loadedEpub);
+  pageIndex.reset(epub);
 
   ImageBlock::clearRenderFailures();
   ImageBlock::setExtractor(epub.get(), [](void* ctx, const char* src, const char* dest) {
@@ -329,7 +331,7 @@ int EpubReaderActivity::bookPercentFor(const ChapterPosition& position) const {
   if (!epub || epub->getBookSize() == 0 || !position.hasTotal()) return 0;
   // The page index can run past the chapter's estimated total while it is still
   // building, so the fraction is clamped before the cast.
-  const float fraction = epub->calculateProgress(currentSpineIndex, position.chapterFraction());
+  const float fraction = bookFraction(position.chapterFraction());
   return static_cast<int>(std::clamp(fraction, 0.0f, 1.0f) * 100.0f + 0.5f);
 }
 
@@ -374,8 +376,21 @@ void EpubReaderActivity::openReaderMenu() {
     }
     section.reset();
   }
-  const EpubReaderChapterSelectionActivity::BookInfo info{position.displayPage(), position.totalPages,
-                                                          estimatedBookPages, bookProgressPercent};
+  // Once the whole book is laid out, page and total are exact; until then the
+  // same extrapolation places the current page within the estimated total.
+  int bookPage = 0;
+  int bookPages = estimatedBookPages;
+  if (pageIndex.complete()) {
+    bookPages = static_cast<int>(pageIndex.totalPages());
+    bookPage = std::clamp(static_cast<int>(pageIndex.firstPageOf(currentSpineIndex)) + position.displayPage(), 1,
+                          std::max(1, bookPages));
+  } else if (estimatedBookPages > 0) {
+    const float fraction =
+        std::clamp(epub->calculateProgress(currentSpineIndex, position.chapterFraction()), 0.0f, 1.0f);
+    bookPage = std::clamp(static_cast<int>(fraction * estimatedBookPages + 0.5f), 1, estimatedBookPages);
+  }
+  const EpubReaderChapterSelectionActivity::BookInfo info{position.displayPage(), position.totalPages, bookPage,
+                                                          bookPages, bookProgressPercent};
   startActivityForResult(
       std::make_unique<EpubReaderChapterSelectionActivity>(renderer, mappedInput, epub, tocIndex, info),
       [this](const ActivityResult& result) {
@@ -467,6 +482,24 @@ void EpubReaderActivity::backgroundBuildTick() {
   } else if (section->isBuildComplete() && applyDeferredReposition()) {
     requestUpdate();
   }
+}
+
+void EpubReaderActivity::pageIndexTick() {
+  if (!pageIndex.working() || backgroundBuildWanted() || buildViewportWidth == 0) return;
+  // Only after the page has been on screen a while: page turns stay instant.
+  if (lastRenderCompleteMs == 0 || millis() - lastRenderCompleteMs < PAGE_INDEX_IDLE_MS) return;
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock() || overlay != Overlay::None || bleturner::holdsHeap()) return;
+  if (buttonContactClosed() || anyButtonPressed() || pendingManualTurn != 0 || !buildTickHeapGate()) return;
+  const ReaderRenderSpec spec = SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight);
+  // An image probe borrows the framebuffer; the panel still shows the page, so
+  // no repaint now — the next render or overlay just redraws instead of reusing it.
+  if (pageIndex.tick(renderer, spec, currentSpineIndex, section.get(), &buttonContactClosed)) pageBufferStale = true;
+}
+
+float EpubReaderActivity::bookFraction(const float chapterFraction) const {
+  if (pageIndex.complete()) return pageIndex.fraction(currentSpineIndex, chapterFraction);
+  return epub->calculateProgress(currentSpineIndex, chapterFraction);
 }
 
 void EpubReaderActivity::openDictionaryWordSelect() {
@@ -982,8 +1015,9 @@ void EpubReaderActivity::loop() {
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;
   if (!prevTriggered && !nextTriggered) {
-    // Nothing to act on in this frame: build more of the chapter.
+    // Nothing to act on in this frame: build more of the chapter, then of the book.
     backgroundBuildTick();
+    pageIndexTick();
     return;
   }
 
@@ -1662,6 +1696,7 @@ void EpubReaderActivity::renderBook() {
   if (!section) {
     const auto filepath = epub->getSpineItem(currentSpineIndex).href;
     LOG_DBG("ERS", "Loading file: %s, index: %d", filepath.c_str(), currentSpineIndex);
+    pageIndex.release(currentSpineIndex);  // never two writers on one section file
     section = std::unique_ptr<Section>(new Section(epub, currentSpineIndex, renderer));
     partialRebuildStartFailed = false;
 
@@ -2433,7 +2468,7 @@ void EpubReaderActivity::renderStatusBar() const {
   const int currentPage = section ? section->currentPage + 1 : 1;
   const float pageCount = section ? section->estimatedTotalPages() : 1;
   const float sectionChapterProg = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) : 0;
-  const float bookProgress = epub ? (epub->calculateProgress(currentSpineIndex, sectionChapterProg) * 100) : 0;
+  const float bookProgress = epub ? (bookFraction(sectionChapterProg) * 100) : 0;
 
   std::string title;
   int textYOffset = 0;
@@ -2713,7 +2748,7 @@ void EpubReaderActivity::renderOverlay() {
     const int pageCount = section->estimatedTotalPages();
     const float chapterProgress =
         pageCount > 0 ? static_cast<float>(section->currentPage + 1) / static_cast<float>(pageCount) : 0.0f;
-    const float bookProgress = epub->calculateProgress(currentSpineIndex, chapterProgress);
+    const float bookProgress = bookFraction(chapterProgress);
     pageInfo = std::to_string(section->currentPage + 1) + "/" + std::to_string(pageCount) + "   " +
                std::to_string(clampPercent(static_cast<int>(bookProgress * 100.0f + 0.5f))) + "%";
     model.chapterTitle = chapterTitle.c_str();
@@ -3417,7 +3452,7 @@ ScreenshotInfo EpubReaderActivity::getScreenshotInfo() const {
       const bool lastPage = section && currentSpineIndex == epub->getSpineItemsCount() - 1 && !section->isBuilding() &&
                             !section->isPartial() && position.displayPage() >= position.totalPages;
       const float chapterEnd = static_cast<float>(position.displayPage()) / static_cast<float>(position.totalPages);
-      const int endPct = static_cast<int>(epub->calculateProgress(currentSpineIndex, chapterEnd) * 100.0f);
+      const int endPct = static_cast<int>(bookFraction(chapterEnd) * 100.0f);
       info.endProgressPercent = lastPage ? 100 : std::clamp(endPct, 0, 99);
     }
   }
@@ -3431,8 +3466,7 @@ int EpubReaderActivity::getProgressBasisPoints() const {
   const int totalPages = section->estimatedTotalPages();
   if (totalPages <= 0) return getProgressPercent() * 100;
   const float chapterProgress = static_cast<float>(section->currentPage) / static_cast<float>(totalPages);
-  const int basisPoints =
-      static_cast<int>(epub->calculateProgress(currentSpineIndex, chapterProgress) * 10000.0f + 0.5f);
+  const int basisPoints = static_cast<int>(bookFraction(chapterProgress) * 10000.0f + 0.5f);
   return std::clamp(basisPoints, 0, 10000);
 }
 

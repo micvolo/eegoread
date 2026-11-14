@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+#include "BookPageIndex.h"
 #include "BookmarkEntry.h"
 #include "ChapterPosition.h"
 #include "ClipSelectionActivity.h"
@@ -142,6 +143,13 @@ class EpubReaderActivity final : public ReaderActivity {
   // back as soon as a button is down, so a short press is seen before more pages are built.
   void backgroundBuildTick();
   bool anyButtonPressed() const;
+  // Whole-book page index, built one bounded step per idle frame once the
+  // current chapter is done. Makes book pages and percent exact.
+  BookPageIndex pageIndex;
+  static constexpr unsigned long PAGE_INDEX_IDLE_MS = 1500;
+  void pageIndexTick();
+  // Book fraction at a chapter fraction: by pages once indexed, else by bytes.
+  float bookFraction(float chapterFraction) const;
   // A background build failed in this spine. The error would likely recur, so from then on the
   // spine is built only as far as the reader goes; pages from earlier build steps stay readable.
   int backgroundBuildFailedSpine = -1;
