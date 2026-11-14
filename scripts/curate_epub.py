@@ -11,7 +11,7 @@ the notes as <meta name="eegoread:KEY">. With --sd and BOOK.epub under
 SD/BOOKS, the original is replaced and the reading position follows the new
 name (the device keys its cache by std::hash of the path).
 """
-import argparse, html, json, os, re, shutil, sys, tempfile, zipfile
+import argparse, html, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 
 
 def device_hash(path: str) -> int:
@@ -81,6 +81,30 @@ def curate_ncx(ncx: bytes, title: str) -> bytes:
     return ("<?xml version='1.0' encoding='utf-8'?>\n" + ET.tostring(root, encoding="unicode")).encode()
 
 
+def is_progressive_jpeg(data: bytes) -> bool:
+    """True when the first frame header is SOF2 (progressive DCT)."""
+    i = 2
+    while i + 4 <= len(data) and data[i] == 0xFF:
+        marker = data[i + 1]
+        if marker in (0xC0, 0xC1):
+            return False
+        if marker == 0xC2:
+            return True
+        if marker == 0xDA:
+            return False
+        i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    return False
+
+
+def baseline_jpeg(data: bytes) -> bytes:
+    """The device decodes progressive JPEGs as blocky noise: rewrite them as
+    baseline, losslessly (jpegtran keeps the DCT coefficients)."""
+    if not is_progressive_jpeg(data):
+        return data
+    out = subprocess.run(["jpegtran", "-copy", "none", "-optimize"], input=data, capture_output=True, check=True)
+    return out.stdout
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("epub")
@@ -109,6 +133,8 @@ def main() -> None:
                 data = curate_opf(opf, notes).encode()
             elif item.filename.endswith(".ncx"):
                 data = curate_ncx(src.read(item), title)
+            elif item.filename.lower().endswith((".jpg", ".jpeg")):
+                data = baseline_jpeg(src.read(item))
             else:
                 data = src.read(item)
             dst.writestr(item.filename, data, zipfile.ZIP_DEFLATED, 9)

@@ -76,7 +76,8 @@ the notes (order: reading, the book, the author, recommended, chapters).
      that language, the why in one short line).
 3. `scripts/curate_epub.py BOOK.epub NOTES.json`: renames to
    `Author - Title.epub`; keeps only the cover meta, the unique identifier and
-   the ISBN (all Calibre/Kindle/store junk goes); drops TOC entries that
+   the ISBN (all Calibre/Kindle/store junk goes); rewrites progressive
+   JPEGs as baseline (the device decodes them as noise); drops TOC entries that
    repeat the title or point at a printed contents page; writes the notes as
    `<meta name="eegoread:KEY">`. With `--sd` on a book already on the card it
    also moves the reading position to the new name.
