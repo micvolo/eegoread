@@ -106,7 +106,7 @@ InputManager::InputManager()
 static constexpr uint32_t METALIO_BOOT_WAIT_MS = 3000;
 #endif
 
-void InputManager::begin() {
+void InputManager::begin(const bool deferTouch) {
 #if FREEINK_DEVICE_PICCO
   // pinMode preserves wake interrupt types; a held polled button must not trigger a level ISR.
   if (BoardConfig::isPicco() && BoardConfig::ACTIVE.input.power >= 0) {
@@ -125,7 +125,7 @@ void InputManager::begin() {
     pinMode(BUTTON_ADC_PIN_2, INPUT);
     pinMode(BoardConfig::ACTIVE.input.power, BoardConfig::ACTIVE.input.powerActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
     analogSetAttenuation(ADC_11db);
-    beginTouch();
+    if (!deferTouch) beginTouch();
     return;
   }
 
@@ -140,7 +140,7 @@ void InputManager::begin() {
       pinMode(BoardConfig::ACTIVE.input.power,
               BoardConfig::ACTIVE.input.powerActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
     }
-    beginTouch();
+    if (!deferTouch) beginTouch();
     return;
   }
 
@@ -160,7 +160,7 @@ void InputManager::begin() {
   if (BoardConfig::ACTIVE.input.power >= 0) {
     pinMode(BoardConfig::ACTIVE.input.power, BoardConfig::ACTIVE.input.powerActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
   }
-  beginTouch();
+  if (!deferTouch) beginTouch();
 }
 
 int InputManager::getButtonFromADC(const int adcValue, const int ranges[], const int numButtons) {

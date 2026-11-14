@@ -118,7 +118,8 @@ bool apply(const sim::InputEvent& ev) {
 bool HalGPIO::isXteinkDevice() const { return false; }
 bool HalGPIO::hasEdgeSideButtons() const { return false; }
 
-void HalGPIO::begin() { _deviceType = DeviceType::X4; }
+void HalGPIO::begin(bool) { _deviceType = DeviceType::X4; }
+void HalGPIO::beginTouch() {}
 void HalGPIO::prepareForDeepSleep() {}
 
 void HalGPIO::update() {

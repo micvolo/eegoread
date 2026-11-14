@@ -69,7 +69,8 @@ class HalGPIO {
   bool hasEdgeSideButtons() const;
 
   // Start button GPIO and setup SPI for screen and SD card
-  void begin();
+  void begin(bool deferTouch = false);
+  void beginTouch();
   void prepareForDeepSleep();
 
   // Button input methods

@@ -25,6 +25,8 @@
 #include <builtinFonts/serif_ui_subtitle.h>
 #include <builtinFonts/serif_ui_subtitle_bold.h>
 #include <esp_heap_caps.h>
+#include <esp_sleep.h>
+#include <esp_system.h>
 #include <time.h>
 
 #include <atomic>
@@ -415,7 +417,10 @@ void setup() {
   silentRebootTarget = 0;
   silentRebootPayload = 0;
 
-  gpio.begin();
+  // A4 touch firmware upload takes ~850 ms. On wake, let the panel acknowledge
+  // power first; finish touch setup before routing any activity or polling input.
+  const bool deferTouch = BoardConfig::isEegoA4() && esp_reset_reason() == ESP_RST_DEEPSLEEP;
+  gpio.begin(deferTouch);
   powerManager.begin();
 
   const auto wakeupReason = gpio.getWakeupReason();
@@ -440,6 +445,7 @@ void setup() {
   // We need 6 open files concurrently when parsing a new chapter
   if (!Storage.begin()) {
     LOG_ERR("MAIN", "SD card initialization failed");
+    if (deferTouch) gpio.beginTouch();
     setupDisplayAndFonts(isSilentReboot);
     GUI.drawPopup(renderer, "SD card error");
     return;
@@ -575,6 +581,7 @@ void setup() {
                                                    : BootResume::Splash;
   bool allowFastInitialReaderRefresh = false;
   bool needsWakeRefresh = false;
+
   setupDisplayAndFonts(resume != BootResume::Splash);
 
   switch (resume) {
@@ -610,6 +617,10 @@ void setup() {
     case BootResume::Splash:
       // The first Home/reader paint is the cold-boot presentation.
       break;
+  }
+
+  if (deferTouch) {
+    gpio.beginTouch();
   }
 
   // Output polarity is resolved per render by ActivityManager (night mode
@@ -656,6 +667,7 @@ void setup() {
     delay(10);
     gpio.update();
   }
+
   allowSleepAt = millis() + 2000;
 }
 

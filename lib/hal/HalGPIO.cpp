@@ -13,9 +13,9 @@
 // Global HalGPIO instance
 HalGPIO gpio;
 
-void HalGPIO::begin() {
+void HalGPIO::begin(const bool deferTouch) {
   _deviceType = DeviceType::X4;
-  inputMgr.begin();
+  inputMgr.begin(deferTouch);
 #if FREEINK_DEVICE_LILYGO
   // T5S3 IO48 key sits behind the PCA9535 expander. Mirrors BoardT5S3::begin(), which also
   // re-inits I2C/SPI and is unsafe to call here. inputMgr.begin() has started Wire.
@@ -26,6 +26,8 @@ void HalGPIO::begin() {
   }
 #endif
 }
+
+void HalGPIO::beginTouch() { inputMgr.beginTouch(); }
 
 void HalGPIO::update() {
   inputMgr.update();
