@@ -1,6 +1,7 @@
 #pragma once
 #include <Epub.h>
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -39,7 +40,7 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   void refreshTocWindow(int start);
 
   // Rows above the chapters: the book, the author, recommendations. Reading
-  // progress is not a row: drawReadingGrid() sets it above the first page.
+  // progress is not a row: drawReadingGrid() opens the sheet above them.
   struct InfoRow {
     std::string label;
     std::string subtitle;
@@ -49,19 +50,40 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
     uint8_t maxLines = 1;
   };
   std::string chapterTitle;
-  void drawReadingGrid(UiScreen& screen);
+  int drawReadingGrid(UiScreen& screen, int16_t top);
   std::vector<InfoRow> info;
   int infoRows = 0;
   void buildInfoRows();
   GfxRenderer::Orientation savedOrientation = GfxRenderer::Orientation::Portrait;
+
+  // The page is one tall sheet scrolled by pixels: the reading grid, the
+  // notes and the chapters move together, clipped at the screen's bottom
+  // edge, and the bar measures pixels, not rows. Row tops are measured once
+  // (chapters share one height, so only the notes are measured one by one).
+  struct Layout {
+    bool ready = false;
+    int gridHeight = 0;       // reading grid plus its gap; 0 without one
+    std::vector<int> starts;  // per info row + the first chapter: top of its content
+    int tocSecond = 0;        // top of the second chapter
+    int tocStride = 0;        // chapter row plus gap
+    int rowHeights = 0;       // chapter row height (tap threshold)
+    int total = 0;            // height of the whole sheet
+  } layout;
+  int scrollY = 0;
+  int viewportHeight = 0;  // set by the render task, read by input
+  int firstTappable = 0;   // rows cut above the viewport do not take taps
+  std::atomic<int> pendingScroll{0};
+  void measureLayout(UiScreen& screen, const freeink::ui::ListProps& props, int16_t width);
+  int rowStart(int index) const;
+  int rowAt(int y) const;
+
   int listCount() const override { return epub ? infoRows + epub->getTocItemsCount() : 0; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   // Back cancels with a result; a missing epub swallows everything past Back.
   bool handleButtons() override;
-  // One row less than a page: the last full row stays on top, so a swipe
-  // shows where the text continues from.
-  int swipeRows(const int pageRows) const override { return pageRows > 1 ? pageRows - 1 : 1; }
+  // Swipes and page keys move the sheet by a screen, less one chapter row.
+  bool handleCustomInput() override;
   // Header is drawn inside the safe area (not full-width like the base).
   void drawChrome() override;
 

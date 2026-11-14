@@ -4,6 +4,7 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
+#include <algorithm>
 #include <string>
 
 #include "MappedInputManager.h"
@@ -49,6 +50,9 @@ void EpubReaderChapterSelectionActivity::onEnter() {
   // Current-chapter emphasis is independent of the navigation selection.
   nav.reset();
   windowStart = -1;
+  layout = Layout{};
+  scrollY = 0;
+  pendingScroll = 0;
 }
 
 void EpubReaderChapterSelectionActivity::buildInfoRows() {
@@ -179,7 +183,7 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
 }
 
 void EpubReaderChapterSelectionActivity::activateIndex(const int index) {
-  if (index < infoRows || index >= listCount()) {
+  if (index < infoRows || index < firstTappable || index >= listCount()) {
     return;
   }
   // The activated row leaves this screen (finish); a lingering flash would gray
@@ -212,6 +216,88 @@ bool EpubReaderChapterSelectionActivity::handleButtons() {
   }
 
   return false;
+}
+
+bool EpubReaderChapterSelectionActivity::handleCustomInput() {
+  if (!epub) return false;
+  int direction = 0;
+  using Button = MappedInputManager::Button;
+  if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward)) direction = 1;
+  if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack)) direction = -1;
+  const auto swipe = mappedInput.wasSwipe();
+  if (swipe == MappedInputManager::SwipeDir::Up) direction = 1;
+  if (swipe == MappedInputManager::SwipeDir::Down) direction = -1;
+  if (direction == 0) return false;
+  // A screen less one chapter row: the last line stays on top as an anchor.
+  int step = viewportHeight - layout.tocStride;
+  if (step < viewportHeight / 2) step = viewportHeight / 2;
+  pendingScroll += direction * step;
+  requestUpdate();
+  return true;
+}
+
+// Top of row `index`'s content on the sheet (its section gap lies above).
+int EpubReaderChapterSelectionActivity::rowStart(const int index) const {
+  const int measured = static_cast<int>(layout.starts.size());
+  if (index < measured) return layout.starts[index];
+  return layout.tocSecond + (index - measured) * layout.tocStride;
+}
+
+// Last row whose content starts at or above y on the sheet.
+int EpubReaderChapterSelectionActivity::rowAt(const int y) const {
+  const int measured = static_cast<int>(layout.starts.size());
+  if (y >= layout.tocSecond && layout.tocStride > 0 && listCount() > measured) {
+    return std::min(listCount() - 1, measured + (y - layout.tocSecond) / layout.tocStride);
+  }
+  int row = 0;
+  for (int i = 0; i < measured && layout.starts[i] <= y; ++i) row = i;
+  return row;
+}
+
+// Mirrors list()'s cursor: a row's section gap is skipped when it is the
+// viewport's top row, so a row's start excludes it and list() can be placed
+// at (row start - scroll) with that row as its top.
+void EpubReaderChapterSelectionActivity::measureLayout(UiScreen& screen, const fui::ListProps& props,
+                                                       const int16_t width) {
+  auto& target = screen.target();
+  const int rowGap = props.rowGap > 0 ? props.rowGap : 0;
+  const int headerH = target.lineHeight(props.headerText.font) + 4;
+  layout.starts.clear();
+  int cursor = layout.gridHeight;
+  auto place = [&](const int index, const fui::ListItem& item) {
+    const bool heading = item.sectionHeading && item.sectionHeading[0];
+    if (index > 0 && (heading || item.gapBefore)) cursor += props.sectionGap;
+    layout.starts.push_back(cursor);
+    if (heading) cursor += headerH + rowGap;
+    const int height = fui::measureListRow(target, screen.frame().assets(), width, props, item).height;
+    cursor += height + rowGap;
+    return height;
+  };
+  for (int i = 0; i < infoRows; ++i) {
+    const InfoRow& row = info[i];
+    fui::ListItem item;
+    item.label = row.label.c_str();
+    if (!row.subtitle.empty()) item.subtitle = row.subtitle.c_str();
+    item.sectionHeading = row.heading;
+    item.gapBefore = row.gapBefore;
+    item.bold = row.bold;
+    item.labelMaxLines = row.maxLines;
+    place(i, item);
+  }
+  const int chapters = epub->getTocItemsCount();
+  if (chapters > 0) {
+    fui::ListItem item;
+    item.label = "M";
+    item.sectionHeading = tr(STR_CHAPTERS_HEADING);
+    layout.rowHeights = place(infoRows, item);
+    layout.tocStride = layout.rowHeights + rowGap;
+    layout.tocSecond = cursor;
+    cursor += (chapters - 1) * layout.tocStride;
+  } else {
+    layout.tocSecond = cursor;
+  }
+  layout.total = cursor > rowGap ? cursor - rowGap : cursor;
+  layout.ready = true;
 }
 
 void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
@@ -256,17 +342,49 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   // Rows align with the title and the Chapters heading: no marker gutter.
   props.sidePadding = screen.theme().headerSidePadding;
   props.rowInset = 0;
-  syncListViewport(screen, props);
-  // The reading grid belongs to the first page only and scrolls away with it.
-  if (bookInfo && props.topIndex == 0) drawReadingGrid(screen);
-  // Materialize the row window for the final viewport (syncListViewport just
-  // applied follow/clamping to nav.top) and hand list() the window with its
-  // absolute base index.
-  refreshTocWindow(nav.top);
+  props.scrollIndicator = false;  // drawn below, in pixels of the sheet
+  props.partialTrailingRow = true;
+  props.partialTrailingMinHeight = 1;  // text runs to the screen's edge
+  props = screen.resolveListProps(props);
+
+  auto& target = screen.target();
+  const fui::Rect view = screen.body();
+  // The bar's strip stays reserved on every page so rows never reflow.
+  const int16_t strip = static_cast<int16_t>(props.scrollIndicatorWidth + props.scrollIndicatorInset + 2);
+  fui::Rect rows = view;
+  rows.width = static_cast<int16_t>(rows.width - strip);
+  if (props.scrollIndicatorSide == 1) rows.x = static_cast<int16_t>(rows.x + strip);
+  if (!layout.ready) {
+    layout.gridHeight = bookInfo ? drawReadingGrid(screen, -1) : 0;
+    measureLayout(screen, props, rows.width);
+  }
+
+  viewportHeight = view.height;
+  const int maxScroll = std::max(0, layout.total - view.height);
+  scrollY = std::clamp(scrollY + pendingScroll.exchange(0), 0, maxScroll);
+
+  const fui::Rect previousClip = target.clipRect();
+  target.setClipRect(view);
+  // The reading grid opens the sheet and scrolls away with it.
+  if (bookInfo && scrollY < layout.gridHeight) drawReadingGrid(screen, static_cast<int16_t>(view.y - scrollY));
+  const int top = rowAt(scrollY);
+  const int topY = view.y + rowStart(top) - scrollY;
+  // A row cut by more than half above the fold is not a tap target.
+  firstTappable = topY - view.y < -layout.rowHeights / 2 ? top + 1 : top;
+  refreshTocWindow(top);
+  props.topIndex = static_cast<uint16_t>(top);
   props.items = windowItems;
   props.itemsWindowCount = static_cast<uint16_t>(windowCount);
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
-  screen.list(props);
+  fui::list(screen.frame(),
+            fui::Rect{rows.x, static_cast<int16_t>(topY), rows.width, static_cast<int16_t>(view.bottom() - topY)},
+            props);
+  target.setClipRect(previousClip);
+  if (layout.total > view.height) {
+    fui::drawListScrollIndicator(target, view, static_cast<uint32_t>(layout.total),
+                                 static_cast<uint32_t>(view.height), static_cast<uint32_t>(scrollY),
+                                 props.scrollIndicatorWidth, props.scrollIndicatorSide, props.scrollIndicatorInset);
+  }
 }
 
 // Where the reader is, set as a small grid of hairlines:
@@ -279,7 +397,8 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
 //   ─────────────────────────────
 //
 // Page and percentage carry the weight; the chapter sits beneath, smaller.
-void EpubReaderChapterSelectionActivity::drawReadingGrid(UiScreen& screen) {
+// Returns the grid's height plus the gap beneath it; top < 0 only measures.
+int EpubReaderChapterSelectionActivity::drawReadingGrid(UiScreen& screen, const int16_t top) {
   const auto& theme = screen.theme();
   auto& target = screen.target();
   const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
@@ -296,7 +415,11 @@ void EpubReaderChapterSelectionActivity::drawReadingGrid(UiScreen& screen) {
   const int16_t cellsHeight = static_cast<int16_t>(pad + figureHeight + labelHeight + pad);
   const int16_t chapterHeight = hasChapter ? static_cast<int16_t>(pad + labelHeight + pad) : 0;
 
-  const fui::Rect band = screen.takeTop(static_cast<int16_t>(cellsHeight + chapterHeight + 2), theme.spaceLg * 3);
+  const int16_t bandHeight = static_cast<int16_t>(cellsHeight + chapterHeight + 2);
+  const int height = bandHeight + theme.spaceLg * 3;
+  if (top < 0) return height;
+  const fui::Rect body = screen.body();
+  const fui::Rect band{body.x, top, body.width, bandHeight};
   const int16_t left = static_cast<int16_t>(band.x + theme.headerSidePadding);
   const int16_t right = static_cast<int16_t>(band.x + band.width - theme.headerSidePadding);
   const int16_t width = static_cast<int16_t>(right - left);
@@ -340,6 +463,7 @@ void EpubReaderChapterSelectionActivity::drawReadingGrid(UiScreen& screen) {
     y = static_cast<int16_t>(y + 1 + chapterHeight);
     rule(y);
   }
+  return height;
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {
