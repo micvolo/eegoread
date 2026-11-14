@@ -88,7 +88,8 @@ case "$command_name" in
     port="${EEGO_PORT:-$(ls /dev/cu.usbmodem* 2>/dev/null | head -1 || true)}"
     [[ -n "$port" ]] || { echo 'No device on USB: wake it with a tap on power.' >&2; exit 1; }
     "$HOME/.platformio/penv/bin/python" -c 'import serial,sys; s=serial.Serial(sys.argv[1],115200,timeout=1); s.write(b"CMD:USBDRIVE\n"); s.flush(); s.close()' "$port"
-    for _ in $(seq 1 60); do [[ -d "$vol" ]] && { echo "$vol"; exit; }; sleep 0.5; done
+    # The mount point appears before macOS lets anyone read it: wait for both.
+    for _ in $(seq 1 60); do ls "$vol/BOOKS" >/dev/null 2>&1 && { echo "$vol"; exit; }; sleep 0.5; done
     echo 'SD did not mount within 30 s.' >&2; exit 1
     ;;
   sim)
