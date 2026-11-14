@@ -12,6 +12,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <esp_heap_caps.h>
 #include <esp_system.h>
 
 #include <algorithm>
@@ -1108,9 +1109,19 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
               tPrewarm - t0, tBwRender - tPrewarm, tDisplay - tBwRender, tGrayRender - tDisplay, tWait - tGrayRender,
               tGrayWrite - tWait, tGrayDisplay - tGrayWrite, tEnd - tGrayDisplay, tEnd - t0, msbPlaneBuf ? 2 : 1);
     } else {
-      auto scratch = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(gwBytes) * STRIP_ROWS);
+      // A4 has ample PSRAM: draw each gray plane once instead of traversing
+      // the entire page for each 80-row band. Keep the bounded strip fallback
+      // if PSRAM cannot supply one full plane; never consume internal heap.
+      std::unique_ptr<uint8_t, decltype(&heap_caps_free)> fullPlane(
+          BoardConfig::isEegoA4()
+              ? static_cast<uint8_t*>(heap_caps_malloc(planeBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT))
+              : nullptr,
+          heap_caps_free);
+      const int scratchRows = fullPlane ? gh : STRIP_ROWS;
+      auto scratch = fullPlane ? nullptr : makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(gwBytes) * STRIP_ROWS);
+      uint8_t* const scratchData = fullPlane ? fullPlane.get() : scratch.get();
       renderer.waitRefreshComplete();
-      if (!scratch) {
+      if (!scratchData) {
         LOG_ERR("ERS", "OOM: grayscale strip scratch (%d bytes); skipping AA this page", gwBytes * STRIP_ROWS);
         if (overlapRefresh || combinedGrayscaleBase) {
           // The BW refresh ran the shadow-free async path, so controller RAM's
@@ -1123,24 +1134,24 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
         }
       } else {
         renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
-        for (int y = 0; y < gh; y += STRIP_ROWS) {
-          const int rows = (gh - y < STRIP_ROWS) ? (gh - y) : STRIP_ROWS;
-          renderer.beginStripTarget(scratch.get(), y, rows);
+        for (int y = 0; y < gh; y += scratchRows) {
+          const int rows = (gh - y < scratchRows) ? (gh - y) : scratchRows;
+          renderer.beginStripTarget(scratchData, y, rows);
           renderer.clearScreen(0x00);
           renderGrayscalePass();
           renderer.endStripTarget();
-          renderer.writeGrayscalePlaneStrip(true, scratch.get(), y, rows);
+          renderer.writeGrayscalePlaneStrip(true, scratchData, y, rows);
         }
         const auto tGrayLsb = millis();
 
         renderer.setRenderMode(GfxRenderer::GRAYSCALE_MSB);
-        for (int y = 0; y < gh; y += STRIP_ROWS) {
-          const int rows = (gh - y < STRIP_ROWS) ? (gh - y) : STRIP_ROWS;
-          renderer.beginStripTarget(scratch.get(), y, rows);
+        for (int y = 0; y < gh; y += scratchRows) {
+          const int rows = (gh - y < scratchRows) ? (gh - y) : scratchRows;
+          renderer.beginStripTarget(scratchData, y, rows);
           renderer.clearScreen(0x00);
           renderGrayscalePass();
           renderer.endStripTarget();
-          renderer.writeGrayscalePlaneStrip(false, scratch.get(), y, rows);
+          renderer.writeGrayscalePlaneStrip(false, scratchData, y, rows);
         }
         const auto tGrayMsb = millis();
 

@@ -599,13 +599,9 @@ void setup() {
       } else {
         // Clean the retained sleep image as part of the first Home paint.
         needsWakeRefresh = true;
-        if (SETTINGS.sleepScreen == EegoreadSettings::HOME_TITLE) {
-          // Say so at once: redraw the frame the panel still shows (the title
-          // screen is deterministic) with the wake note at the bottom, so the
-          // fast refresh only changes the note's band.
-          drawHomeTitleScreen(renderer);
-          GUI.drawPopup(renderer, tr(STR_WAKING_UP));
-        }
+        // Leave the retained title visible until the useful Home/reader frame.
+        // A waking-up popup costs a whole panel waveform (and consumes the
+        // driver's startup cleanup), only to be immediately replaced.
       }
       break;
     case BootResume::Splash:
