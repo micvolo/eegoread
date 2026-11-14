@@ -26,6 +26,7 @@
 #include "EegoreadSettings.h"
 #include "EegoreadState.h"
 #include "activities/reader/ReaderUtils.h"
+#include "components/HomeTitleScreen.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "images/MoonIcon.h"
@@ -738,6 +739,8 @@ void SleepActivity::onEnter() {
   switch (SETTINGS.sleepScreen) {
     case (EegoreadSettings::SLEEP_SCREEN_MODE::BLANK):
       return renderBlankSleepScreen();
+    case (EegoreadSettings::SLEEP_SCREEN_MODE::HOME_TITLE):
+      return renderBookTitleSleepScreen();
     case (EegoreadSettings::SLEEP_SCREEN_MODE::CUSTOM):
       return renderCustomSleepScreen();
     case (EegoreadSettings::SLEEP_SCREEN_MODE::COVER):
@@ -1107,5 +1110,10 @@ void SleepActivity::renderLastScreenSleepScreen() const {
 
 void SleepActivity::renderBlankSleepScreen() const {
   renderer.clearScreen();
+  renderer.displayBuffer(kSleepClean);
+}
+
+void SleepActivity::renderBookTitleSleepScreen() const {
+  drawHomeTitleScreen(renderer);
   renderer.displayBuffer(kSleepClean);
 }

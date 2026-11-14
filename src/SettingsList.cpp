@@ -20,6 +20,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
     values[EegoreadSettings::QUICK_RESUME] = StrId::STR_QUICK_RESUME;
     values[EegoreadSettings::TRANSPARENT_CUSTOM] = StrId::STR_TRANSPARENT;
     values[EegoreadSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;
+    values[EegoreadSettings::HOME_TITLE] = StrId::STR_BOOK_HEADING;
     return values;
   }();
   static constexpr auto STATUS_BAR_CLOCK_VALUES = [] {

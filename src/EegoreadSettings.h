@@ -27,6 +27,8 @@ class EegoreadSettings : public PersistableStore<EegoreadSettings> {
     QUICK_RESUME = 6,
     TRANSPARENT_CUSTOM = 7,
     COVER_TRANSPARENT = 8,
+    // Home's book title and author, on the same pixels, everything else blank.
+    HOME_TITLE = 9,
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };

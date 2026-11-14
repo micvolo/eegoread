@@ -6,6 +6,7 @@
 #include "activities/ActivityManager.h"
 #include "activities/UiListActivity.h"
 #include "components/HomeCoverCache.h"
+#include "components/HomeLayout.h"
 
 class HomeActivity final : public UiListActivity {
  public:
@@ -18,12 +19,9 @@ class HomeActivity final : public UiListActivity {
 
  private:
   bool cleanInitialRefresh;
-  std::string continuePath;
-  RecentBook currentBook;
-  std::string coverPath;
+  home_layout::Book book;
   HomeCoverCache coverCache;
-  int coverHeight = 0;
-  static constexpr int MENU_COUNT = 4;
+  static constexpr int MENU_COUNT = home_layout::MENU_COUNT;
   static constexpr freeink::ui::ActionId ACTION_BOOK = ACTION_USER;
   freeink::ui::ListItem rows[MENU_COUNT]{};
   int listCount() const override { return MENU_COUNT; }
