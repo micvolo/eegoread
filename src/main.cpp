@@ -34,6 +34,7 @@
 #include "EegoreadSettings.h"
 #include "EegoreadState.h"
 #include "MappedInputManager.h"
+#include "ReaderFontSizes.h"
 #include "RecentBooksStore.h"
 #include "components/HomeTitleScreen.h"
 #include "activities/Activity.h"
@@ -375,6 +376,11 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+  // Headings and CSS font sizes pick the nearest built-in Literata size.
+  FontVariantProvider variants;
+  variants.resolve = [](void*, const int fontId, const float scale) { return builtinReaderFontVariant(fontId, scale); };
+  variants.load = [](void*, int) { return true; };
+  renderer.setFontVariantProvider(variants);
 
   LOG_DBG("MAIN", "Fonts setup");
 }
