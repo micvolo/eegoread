@@ -41,6 +41,16 @@
 namespace {
 uint8_t verticalReaderMargin() { return std::max<uint8_t>(5, SETTINGS.screenMargin / 2); }
 
+void readerInsets(const GfxRenderer& renderer, int& top, int& right, int& bottom, int& left) {
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  // Keep the landscape reading proportions in portrait too: the wider
+  // breathing room belongs beside the text, rather than above and below it.
+  if (renderer.getOrientation() == GfxRenderer::Orientation::Portrait) {
+    std::swap(top, left);
+    std::swap(bottom, right);
+  }
+}
+
 // The X4 Pro and X4 Classic carry the X4's panel but sit outside isXteinkDevice()
 // (that helper also gates power management). Overlay refresh choices are per-panel:
 // this family runs the grayscale anti-aliasing pass, so chrome painted over a
@@ -306,8 +316,7 @@ void EpubReaderActivity::openFootnoteSelect(const bool reopenMenuOnCancel) {
   if (!page) return;
 
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
-  renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
-                                   &orientedMarginLeft);
+  readerInsets(renderer, orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft);
   orientedMarginTop += verticalReaderMargin();
   orientedMarginLeft += SETTINGS.screenMargin;
   auto selector = makeUniqueNoThrow<EpubReaderFootnoteSelectActivity>(renderer, mappedInput, std::move(page),
@@ -649,8 +658,7 @@ void EpubReaderActivity::renderBook() {
   }
 
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
-  renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
-                                   &orientedMarginLeft);
+  readerInsets(renderer, orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft);
   orientedMarginTop += verticalReaderMargin();
   orientedMarginLeft += SETTINGS.screenMargin;
   orientedMarginRight += SETTINGS.screenMargin;
