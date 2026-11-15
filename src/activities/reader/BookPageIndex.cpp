@@ -85,9 +85,3 @@ uint32_t BookPageIndex::firstPageOf(const int spine) const {
   if (!done || spine < 0 || spine >= static_cast<int>(prefix.size())) return 0;
   return prefix[spine];
 }
-
-float BookPageIndex::fraction(const int spine, const float chapterFraction) const {
-  if (!done || total == 0 || spine < 0 || spine >= static_cast<int>(pages.size())) return 0.0f;
-  const float page = static_cast<float>(prefix[spine]) + std::clamp(chapterFraction, 0.0f, 1.0f) * pages[spine];
-  return std::clamp(page / static_cast<float>(total), 0.0f, 1.0f);
-}

@@ -73,6 +73,10 @@ inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
   const auto nextButton = swapFront ? MappedInputManager::Button::Left : MappedInputManager::Button::Right;
   const auto pageButtonTriggered = [&](const MappedInputManager::Button button) {
     if (usePress) return input.wasPressed(button);
+    if (SETTINGS.longPressButtonBehavior == SETTINGS.ORIENTATION_CHANGE) {
+      const bool side = button == MappedInputManager::Button::PageBack || button == MappedInputManager::Button::PageForward;
+      return side ? input.wasReleased(button) : input.wasPressed(button);
+    }
     return input.wasLongPressed(button, SKIP_HOLD_MS) || input.wasReleased(button);
   };
   const bool prev =

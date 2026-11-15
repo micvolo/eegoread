@@ -39,8 +39,6 @@ class BookPageIndex {
   uint32_t totalPages() const { return total; }
   // 0-based index of the first page of `spine` in the whole book.
   uint32_t firstPageOf(int spine) const;
-  // Book fraction at `chapterFraction` of `spine`, by pages. Only when complete().
-  float fraction(int spine, float chapterFraction) const;
 
  private:
   std::shared_ptr<Epub> epub;

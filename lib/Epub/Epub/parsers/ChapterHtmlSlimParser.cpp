@@ -3282,3 +3282,56 @@ void ChapterHtmlSlimParser::makePages(const bool includeLastLine, const bool par
     }
   }
 }
+
+std::optional<uint32_t> ChapterHtmlSlimParser::countVisibleText(const std::string& path) {
+  struct Counter {
+    bool body = false;
+    unsigned hidden = 0;
+    uint32_t total = 0;
+    static void start(void* ctx, const XML_Char* name, const XML_Char**) {
+      auto& c = *static_cast<Counter*>(ctx);
+      if (VisibleTextUtils::equalsTag(name, "body")) c.body = true;
+      if (c.body && (c.hidden || VisibleTextUtils::isNonVisibleElement(name))) ++c.hidden;
+    }
+    static void end(void* ctx, const XML_Char* name) {
+      auto& c = *static_cast<Counter*>(ctx);
+      if (c.hidden) --c.hidden;
+      if (VisibleTextUtils::equalsTag(name, "body")) c.body = false;
+    }
+    static void text(void* ctx, const XML_Char* s, int len) {
+      auto& c = *static_cast<Counter*>(ctx);
+      if (!c.body || c.hidden) return;
+      const auto* p = reinterpret_cast<const unsigned char*>(s);
+      const auto* end = p + len;
+      while (p < end) { utf8NextCodepoint(&p); ++c.total; }
+    }
+    static void entity(void* ctx, const XML_Char* s, int len) {
+      if (len < 3 || s[0] != '&' || s[len - 1] != ';') return;
+      const char* value = lookupHtmlEntity(s, static_cast<size_t>(len));
+      text(ctx, value ? value : s, value ? static_cast<int>(strlen(value)) : len);
+    }
+  } counter;
+  HalFile input;
+  if (!Storage.openFileForRead("EHP", path, input)) return std::nullopt;
+  XML_Parser parser = XML_ParserCreate(nullptr);
+  if (!parser) return std::nullopt;
+  XML_SetUserData(parser, &counter);
+  XML_SetElementHandler(parser, Counter::start, Counter::end);
+  XML_SetCharacterDataHandler(parser, Counter::text);
+  XML_SetDefaultHandlerExpand(parser, Counter::entity);
+  bool valid = true;
+  for (;;) {
+    void* buffer = XML_GetBuffer(parser, PARSE_BUFFER_SIZE);
+    if (!buffer) { valid = false; break; }
+    const int n = input.read(static_cast<uint8_t*>(buffer), PARSE_BUFFER_SIZE);
+    if (n < 0) { valid = false; break; }
+    if (XML_ParseBuffer(parser, n, n == 0) == XML_STATUS_ERROR) {
+      // Match the layout parser's tolerance of trailing bytes after </html>.
+      valid = XML_GetErrorCode(parser) == XML_ERROR_JUNK_AFTER_DOC_ELEMENT;
+      break;
+    }
+    if (n == 0) break;
+  }
+  XML_ParserFree(parser);
+  return valid ? std::optional<uint32_t>(counter.total) : std::nullopt;
+}

@@ -480,8 +480,8 @@ void setup() {
   SETTINGS.fontPointSize = 16;
   SETTINGS.paragraphAlignment = EegoreadSettings::JUSTIFIED;
   SETTINGS.lineSpacing = EegoreadSettings::LINE_SPACING_120;
-  // Panel-native landscape turns the text clockwise relative to Portrait.
-  SETTINGS.orientation = EegoreadSettings::LANDSCAPE_CCW;
+  // Reading orientation is persisted; the side keys toggle portrait/landscape.
+  SETTINGS.longPressButtonBehavior = EegoreadSettings::ORIENTATION_CHANGE;
   SETTINGS.extraParagraphSpacing = 1;
   // No status bar: the page is only text; progress lives in book info.
   SETTINGS.statusBarChapterPageCount = 0;

@@ -112,7 +112,8 @@ Section::Section(const std::shared_ptr<Epub>& epub, const int spineIndex, GfxRen
     : epub(epub),
       spineIndex(spineIndex),
       renderer(renderer),
-      filePath(epub->getCachePath() + "/sections/" + std::to_string(spineIndex) + ".bin") {}
+      filePath(epub->getCachePath() + "/sections/" + std::to_string(spineIndex) +
+               (renderer.getScreenWidth() > renderer.getScreenHeight() ? "-landscape.bin" : "-portrait.bin")) {}
 
 // Suspend any in-progress build so every section.reset() / navigation / sleep path
 // persists the pages already laid out as a partial .bin instead of discarding them
@@ -179,7 +180,22 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for visible-offset LUT (patched later)
 }
 
+void Section::selectLayoutCache(const ReaderRenderSpec& spec) {
+  filePath = epub->getCachePath() + "/sections/" + std::to_string(spineIndex) +
+             (spec.viewportWidth > spec.viewportHeight ? "-landscape.bin" : "-portrait.bin");
+}
+
+void Section::loadVisibleTextTotal() {
+  HalFile count;
+  if (Storage.openFileForRead("SCT", epub->getCachePath() + "/html/" + std::to_string(spineIndex) + ".count", count) &&
+      count.size() == sizeof(visibleTextTotal_)) {
+    serialization::readPod(count, visibleTextTotal_);
+  }
+}
+
 bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
+  selectLayoutCache(spec);
+  loadVisibleTextTotal();
   if (!Storage.openFileForRead("SCT", filePath, file)) {
     return false;
   }
@@ -304,6 +320,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
 }
 
 bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void()>& popupFn) {
+  selectLayoutCache(spec);
   if (build_) {
     LOG_ERR("SCT", "startBuild called while a build is already active");
     return false;
@@ -397,6 +414,22 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
       htmlCached = true;
     } else {
       LOG_DBG("SCT", "Failed to promote HTML cache; parsing from temp");
+    }
+  }
+
+  // Count content once per chapter, without fonts, images or pagination. Both
+  // layouts share this denominator, including while their page index is incomplete.
+  if (visibleTextTotal_ == 0) {
+    loadVisibleTextTotal();
+    if (visibleTextTotal_ == 0) {
+      const auto total = ChapterHtmlSlimParser::countVisibleText(htmlCached ? htmlPath : tmpHtmlPath);
+      if (total) {
+        visibleTextTotal_ = *total;
+        HalFile count;
+        if (Storage.openFileForWrite("SCT", htmlDir + "/" + std::to_string(spineIndex) + ".count", count)) {
+          serialization::writePod(count, visibleTextTotal_);
+        }
+      }
     }
   }
 

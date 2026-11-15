@@ -36,6 +36,7 @@ void EegoreadSettings::toJson(JsonDocument& doc) const {
   doc["sleepTimeoutMinutes"] = sleepTimeoutMinutes;
   doc["frontlightBrightness"] = frontlightBrightness;
   doc["frontlightWarmth"] = frontlightWarmth;
+  doc["orientation"] = orientation;
   doc["frontlightOn"] = frontlightOn;
   doc["frontlightRestoreOnWake"] = frontlightRestoreOnWake;
 }
@@ -44,6 +45,8 @@ bool EegoreadSettings::fromJson(JsonVariantConst doc) {
   if (doc["language"].is<const char*>()) {
     language = static_cast<uint8_t>(I18n::languageFromCode(doc["language"].as<const char*>()));
   }
+  const uint8_t savedOrientation = doc["orientation"] | orientation;
+  orientation = savedOrientation == PORTRAIT ? PORTRAIT : LANDSCAPE_CCW;
   sleepTimeoutMinutes = doc["sleepTimeoutMinutes"] | sleepTimeoutMinutes;
   frontlightBrightness = std::min<uint8_t>(doc["frontlightBrightness"] | frontlightBrightness, 100);
   frontlightWarmth = std::min<uint8_t>(doc["frontlightWarmth"] | frontlightWarmth, 100);

@@ -21,6 +21,9 @@ class Section {
   std::string filePath;
   HalFile file;
 
+  void selectLayoutCache(const ReaderRenderSpec& spec);
+  uint32_t visibleTextTotal_ = 0;
+  void loadVisibleTextTotal();
   void writeSectionFileHeader(const ReaderRenderSpec& spec);
   uint32_t onPageComplete(std::unique_ptr<Page> page);
 
@@ -82,6 +85,7 @@ class Section {
   bool openAnchorMap(HalFile& anchorFile, uint16_t& count) const;
 
  public:
+  uint32_t visibleTextTotal() const { return visibleTextTotal_; }
   uint16_t pageCount = 0;
   int currentPage = 0;
 

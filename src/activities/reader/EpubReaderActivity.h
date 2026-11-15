@@ -83,12 +83,14 @@ class EpubReaderActivity final : public ReaderActivity {
   void backgroundBuildTick();
   bool anyButtonPressed() const;
   // Whole-book page index, built one bounded step per idle frame once the
-  // current chapter is done. Makes book pages and percent exact.
+  // current chapter is done. Makes book page numbers exact.
   BookPageIndex pageIndex;
   static constexpr unsigned long PAGE_INDEX_IDLE_MS = 1500;
   void pageIndexTick();
-  // Book fraction at a chapter fraction: by pages once indexed, else by bytes.
-  float bookFraction(float chapterFraction) const;
+  // Content progress never depends on the orientation's page index.
+  float bookFraction(bool pageEnd = false) const;
+  std::optional<float> cachedContentFraction;
+  std::optional<uint32_t> rotationAnchor;
   // A background build failed in this spine. The error would likely recur, so from then on the
   // spine is built only as far as the reader goes; pages from earlier build steps stay readable.
   int backgroundBuildFailedSpine = -1;
