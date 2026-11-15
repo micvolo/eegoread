@@ -92,6 +92,8 @@ struct ListProps {
   // registered for interaction. Use listVisibleRows()/listTopIndexFor() to
   // keep a selection in view while scrolling.
   uint16_t topIndex = 0;
+  // Caller measures and clamps a pixel-scrolled viewport.
+  bool externalViewport = false;
   int16_t selectedIndex = -1;
   ActionId action = NO_ACTION;
   uint16_t inputMask = InputDefault | InputPrev | InputNext;
@@ -568,8 +570,8 @@ void list(Frame<MaxInteractions>& frame, Rect rect, const ListProps& props) {
   // fewer than `visible`: the nav advances top, this clamp pulls it back, and
   // the last row(s) can never be drawn (the rebuild loop oscillates instead
   // of converging).
-  if (overflows && !props.nav && top > props.count - visible) top = static_cast<uint16_t>(props.count - visible);
-  if (!overflows && !props.nav) top = 0;
+  if (overflows && !props.nav && !props.externalViewport && top > props.count - visible) top = static_cast<uint16_t>(props.count - visible);
+  if (!overflows && !props.nav && !props.externalViewport) top = 0;
 
   Rect rowArea = rect;
   // Width the reserved strip took from the rows, 0 when none was taken.

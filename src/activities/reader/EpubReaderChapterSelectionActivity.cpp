@@ -375,6 +375,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   firstTappable = topY - view.y < -layout.rowHeights / 2 ? top + 1 : top;
   refreshTocWindow(top);
   props.topIndex = static_cast<uint16_t>(top);
+  props.externalViewport = true;
   props.items = windowItems;
   props.itemsWindowCount = static_cast<uint16_t>(windowCount);
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
