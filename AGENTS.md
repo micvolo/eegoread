@@ -87,6 +87,23 @@ the notes (order: reading, the book, the author, recommended, chapters).
    awake), copy with `cp -X`, then `./eegoread sd eject` strips macOS junk,
    ejects, and the device restarts by itself.
 
+## Finding books on the Mac
+
+`./eegoread books login` is a local, interactive user step: email and hidden
+password, then only the session token is stored in macOS Keychain under
+`eegoread.books`. Never request credentials in chat or put them in files.
+The unofficial API origin can be changed with `login --url https://DOMAIN`;
+do not send credentials automatically to discovered mirrors.
+
+`./eegoread books search "TITLE AUTHOR" --json` searches EPUBs in Italian,
+then English by default (`--language it` / `--language en` to restrict).
+Choose the matching work and edition, asking only when ambiguous, then use
+`books download ID HASH`. Downloads stay in `.cache/books/` until curated.
+Follow **Curating a book** above, including web verification and the book's
+own language. `books install EPUB --notes NOTES.json` runs the curation,
+saves the master in `books/`, copies with `cp -X`, verifies the SD bytes and
+ejects. The connected device must be awake. Never install uncurated downloads.
+
 ## Loop — after every change
 
 ```sh

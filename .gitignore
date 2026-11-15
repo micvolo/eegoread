@@ -1,6 +1,8 @@
 .pio/
 .cache/
 .venv/
+.env
+.env.*
 build/
 sim/build/
 sim/sdcard/

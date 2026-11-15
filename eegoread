@@ -17,6 +17,9 @@ pio() {
 command_name="${1:-help}"
 if [[ $# -gt 0 ]]; then shift; fi
 case "$command_name" in
+  books)
+    exec "$ROOT/.venv/bin/python" "$ROOT/scripts/books.py" "$@"
+    ;;
   build)
     pio run "$@"
     cp .pio/build/eego_a4/firmware.bin eegoread.bin
@@ -122,6 +125,7 @@ eegoread — EEGO A4
   ./eegoread size [N]               Flash/RAM report, top N symbols, delta vs last run
   ./eegoread log [SECONDS]          Serial log from the device (default: until Ctrl-C)
   ./eegoread sd [eject]             Mount the device's SD on this Mac / clean and eject it
+  ./eegoread books --help           Book login, search, download and curated SD install
   ./eegoread sim [--port N] [--sd DIRECTORY]
                                     Agent-only UI simulator (screenshots)
 
