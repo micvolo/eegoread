@@ -84,7 +84,7 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   void activateIndex(int index) override;
   // Back cancels with a result; a missing epub swallows everything past Back.
   bool handleButtons() override;
-  // Swipes and page keys move the sheet by a screen, less one chapter row.
+  // Swipes and page keys move the sheet by half a screen.
   bool handleCustomInput() override;
   // Header is drawn inside the safe area (not full-width like the base).
   void drawChrome() override;

@@ -228,9 +228,9 @@ bool EpubReaderChapterSelectionActivity::handleCustomInput() {
   if (swipe == MappedInputManager::SwipeDir::Up) direction = 1;
   if (swipe == MappedInputManager::SwipeDir::Down) direction = -1;
   if (direction == 0) return false;
-  // A screen less one chapter row: the last line stays on top as an anchor.
-  int step = viewportHeight - layout.tocStride;
-  if (step < viewportHeight / 2) step = viewportHeight / 2;
+  // Keep half the sheet in view, so clipped notes and chapters can be
+  // brought fully into view without jumping past the surrounding text.
+  const int step = std::max(1, viewportHeight / 2);
   pendingScroll += direction * step;
   requestUpdate();
   return true;
@@ -371,8 +371,10 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   if (bookInfo && scrollY < layout.gridHeight) drawReadingGrid(screen, static_cast<int16_t>(view.y - scrollY));
   const int top = rowAt(scrollY);
   const int topY = view.y + rowStart(top) - scrollY;
-  // A row cut by more than half above the fold is not a tap target.
-  firstTappable = topY - view.y < -layout.rowHeights / 2 ? top + 1 : top;
+  // The first chapter includes the section heading in rowStart(), but the
+  // heading is not part of its tap target. Judge clipping on the label.
+  const int labelY = topY + (top == infoRows ? target.lineHeight(props.headerText.font) + 4 + props.rowGap : 0);
+  firstTappable = labelY - view.y < -layout.rowHeights / 2 ? top + 1 : top;
   refreshTocWindow(top);
   props.topIndex = static_cast<uint16_t>(top);
   props.externalViewport = true;
