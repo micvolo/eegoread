@@ -37,7 +37,7 @@ case "$command_name" in
       exit
     fi
     fw=.pio/build/eego_a4
-    if [[ ! -f "$fw/firmware.bin" ]] || [[ -n "$(find src lib freeink-sdk scripts assets platformio.ini partitions.csv platformio.local.ini \
+    if [[ ! -f "$fw/firmware.bin" ]] || [[ -n "$(find src lib freeink-sdk scripts platformio.ini partitions.csv platformio.local.ini \
          -newer "$fw/firmware.bin" -type f ! -name '*.generated.h' ! -path 'lib/I18n/I18n*' ! -path '*/__pycache__/*' \
          -print -quit 2>/dev/null)" ]]; then
       pio run
