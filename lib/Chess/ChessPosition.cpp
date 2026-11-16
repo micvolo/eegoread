@@ -268,3 +268,54 @@ uint64_t Position::hash() const {
 }
 
 }  // namespace chess
+
+void chess::Position::formatMove(const Move move, char* out) const {
+  const int from = moveFrom(move), to = moveTo(move);
+  const Kind kind = kindOf(board[from]);
+  constexpr char PIECES[] = " KQRBNP";
+  char* at = out;
+  if (kind == King && (to - from == 2 || from - to == 2)) {
+    *at++ = 'O';
+    *at++ = '-';
+    *at++ = 'O';
+    if (to < from) {
+      *at++ = '-';
+      *at++ = 'O';
+    }
+  } else {
+    const bool capture = board[to] || (kind == Pawn && to == ep && (from & 7) != (to & 7));
+    if (kind != Pawn) {
+      *at++ = PIECES[kind];
+      Move moves[MAX_MOVES];
+      const int count = legalMoves(moves);
+      bool ambiguous = false, sameFile = false, sameRank = false;
+      for (int i = 0; i < count; ++i) {
+        const int other = moveFrom(moves[i]);
+        if (other == from || moveTo(moves[i]) != to || board[other] != board[from]) continue;
+        ambiguous = true;
+        sameFile |= (other & 7) == (from & 7);
+        sameRank |= (other >> 3) == (from >> 3);
+      }
+      if (ambiguous) {
+        if (!sameFile || sameRank) *at++ = 'a' + (from & 7);
+        if (sameFile) *at++ = '1' + (from >> 3);
+      }
+    } else if (capture) {
+      *at++ = 'a' + (from & 7);
+    }
+    if (capture) *at++ = 'x';
+    *at++ = 'a' + (to & 7);
+    *at++ = '1' + (to >> 3);
+    if (movePromotion(move)) {
+      *at++ = '=';
+      *at++ = PIECES[movePromotion(move)];
+    }
+  }
+  Position after = *this;
+  after.make(move);
+  if (after.inCheck(after.side)) {
+    Move replies[MAX_MOVES];
+    *at++ = after.legalMoves(replies) ? '+' : '#';
+  }
+  *at = '\0';
+}

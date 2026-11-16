@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "ChessPieces.h"
 #include "activities/ActivityManager.h"
@@ -497,14 +498,17 @@ void ChessActivity::buildScreen(UiScreen& screen) {
   const int panelWidth = landscape ? body.right() - panelX - sidePadding : body.width - 2 * sidePadding;
   auto statusStyle = screen.theme().smallText;
   statusStyle.align = fui::TextAlign::Left;
-  char last[8] = "";
-  if (game.lastMove() != NO_MOVE) {
-    const int from = moveFrom(game.lastMove()), to = moveTo(game.lastMove());
-    snprintf(last, sizeof(last), "%c%c-%c%c", 'a' + (from & 7), '1' + (from >> 3), 'a' + (to & 7), '1' + (to >> 3));
+  char last[Position::NOTATION_BYTES];
+  snprintf(last, sizeof(last), "%s", game.lastNotation());
+  constexpr char ENGLISH_PIECES[] = "KQRBN";
+  const char* letters = tr(STR_CHESS_NOTATION_PIECES);
+  for (char* ch = last; *ch; ++ch) {
+    const char* piece = strchr(ENGLISH_PIECES, *ch);
+    if (piece) *ch = letters[piece - ENGLISH_PIECES];
   }
   auto lastStyle = statusStyle;
   lastStyle.align = fui::TextAlign::Right;
-  const int lastWidth = screen.target().measureText(lastStyle.font, "a1-a1", lastStyle).width + 8;
+  const int lastWidth = screen.target().measureText(lastStyle.font, last, lastStyle).width + 8;
   const bool stacked = landscape;
   screen.target().text(fui::Rect{static_cast<int16_t>(panelX), static_cast<int16_t>(panelY),
                                  static_cast<int16_t>(stacked ? panelWidth : panelWidth - lastWidth - gap),

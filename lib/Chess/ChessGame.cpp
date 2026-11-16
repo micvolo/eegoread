@@ -3,7 +3,7 @@
 using namespace chess;
 
 namespace {
-constexpr uint32_t MAGIC = 0x31534843;  // "CHS1"
+constexpr uint32_t MAGIC = 0x32534843;  // "CHS2"
 constexpr size_t HASH_VERSION_AT = 79;  // formerly reserved byte, included in checksum
 constexpr uint8_t HASH_VERSION = 1;
 
@@ -18,7 +18,7 @@ uint32_t checksum(const uint8_t* data, size_t size) {
 
 uint32_t recordChecksum(const std::array<uint8_t, ChessGame::SAVE_BYTES>& record) {
   return checksum(record.data(), ChessGame::CHECKSUM_AT) ^
-         checksum(record.data() + ChessGame::HISTORY_AT, ChessGame::SAVE_BYTES - ChessGame::HISTORY_AT);
+         checksum(record.data() + ChessGame::NOTATION_AT, ChessGame::SAVE_BYTES - ChessGame::NOTATION_AT);
 }
 
 bool insufficientMaterial(const Position& position) {
@@ -45,6 +45,7 @@ void ChessGame::start(const Mode mode, const uint8_t level) {
   mode_ = mode;
   level_ = level < LEVELS ? level : LEVELS - 1;
   lastMove_ = NO_MOVE;
+  lastNotation_.fill(0);
   history_[0] = position_.hash();
   historyCount_ = 1;
   undoCount_ = 0;
@@ -59,7 +60,10 @@ bool ChessGame::play(const Move move) {
   auto& step = undoSteps_[undoCount_++];
   step.position = position_;
   step.lastMove = lastMove_;
+  step.notation = lastNotation_;
   step.historyCount = historyCount_;
+  lastNotation_.fill(0);
+  position_.formatMove(move, lastNotation_.data());
   position_.make(move);
   lastMove_ = move;
   if (position_.halfmove == 0) historyCount_ = 0;
@@ -74,6 +78,7 @@ bool ChessGame::undo() {
   const auto& step = undoSteps_[--undoCount_];
   position_ = step.position;
   lastMove_ = step.lastMove;
+  lastNotation_ = step.notation;
   historyCount_ = step.historyCount;
   if (step.historyIndex < HISTORY) history_[step.historyIndex] = step.previousHistoryHash;
   return true;
@@ -107,6 +112,8 @@ void ChessGame::encode(std::array<uint8_t, SAVE_BYTES>& record) const {
   put(level_, 1);
   put(lastMove_, 2);
   put(historyCount_, 1);
+  at = NOTATION_AT;
+  for (const char ch : lastNotation_) put(static_cast<uint8_t>(ch), 1);
   at = HISTORY_AT;
   for (size_t i = 0; i < HISTORY; ++i) {
     put(static_cast<uint32_t>(history_[i]), 4);
@@ -149,6 +156,9 @@ bool ChessGame::decode(const std::array<uint8_t, SAVE_BYTES>& record) {
   historyCount_ = static_cast<uint8_t>(get(1));
   if (side > 1 || position_.ep > NO_SQUARE || mode > 1 || level_ >= LEVELS || historyCount_ > HISTORY) return false;
   mode_ = static_cast<Mode>(mode);
+  at = NOTATION_AT;
+  for (char& ch : lastNotation_) ch = static_cast<char>(get(1));
+  if (lastNotation_.back() != '\0') return false;
   at = HISTORY_AT;
   for (auto& entry : history_) {
     entry = get(4);

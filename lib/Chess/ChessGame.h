@@ -11,10 +11,11 @@ class ChessGame {
  public:
   enum class Mode : uint8_t { OnePlayer, TwoPlayers };
   enum class Status : uint8_t { Playing, Checkmate, Stalemate, FiftyMoves, Repetition, Material };
-  static constexpr int LEVELS = 3;  // easy, medium, hard
+  static constexpr int LEVELS = 3;        // easy, medium, hard
   static constexpr size_t HISTORY = 101;  // positions since the last capture or pawn move
   static constexpr size_t CHECKSUM_AT = 80;
-  static constexpr size_t HISTORY_AT = 84;
+  static constexpr size_t NOTATION_AT = CHECKSUM_AT + 4;
+  static constexpr size_t HISTORY_AT = NOTATION_AT + chess::Position::NOTATION_BYTES;
   static constexpr size_t SAVE_BYTES = HISTORY_AT + HISTORY * 8;
 
   void start(Mode mode, uint8_t level);
@@ -32,6 +33,7 @@ class ChessGame {
   Mode mode() const { return mode_; }
   uint8_t level() const { return level_; }
   chess::Move lastMove() const { return lastMove_; }
+  const char* lastNotation() const { return lastNotation_.data(); }
 
   void encode(std::array<uint8_t, SAVE_BYTES>& record) const;
   // Failure leaves the game unspecified; the caller starts a new game.
@@ -42,6 +44,7 @@ class ChessGame {
     chess::Position position;
     uint64_t previousHistoryHash;
     chess::Move lastMove;
+    std::array<char, chess::Position::NOTATION_BYTES> notation;
     uint8_t historyCount;
     uint8_t historyIndex;
   };
@@ -54,4 +57,5 @@ class ChessGame {
   Mode mode_ = Mode::OnePlayer;
   uint8_t level_ = 1;
   chess::Move lastMove_ = chess::NO_MOVE;
+  std::array<char, chess::Position::NOTATION_BYTES> lastNotation_{};
 };

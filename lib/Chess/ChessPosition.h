@@ -52,6 +52,9 @@ struct Position {
   Undo make(Move move);
   void unmake(Move move, const Undo& undo);
   uint64_t hash() const;
+  // Algebraic notation with English piece initials; move must be legal.
+  static constexpr int NOTATION_BYTES = 12;
+  void formatMove(Move move, char* out) const;
 };
 
 }  // namespace chess
