@@ -402,18 +402,6 @@ void EpubReaderActivity::loop() {
   const bool atEndOfBook = currentSpineIndex > 0 && currentSpineIndex >= epub->getSpineItemsCount();
   clearEndOfBookOptionsIfNeeded();
 
-  constexpr unsigned long ROTATE_HOLD_MS = 700;
-  const bool rotateBack = !endOfBookMenuActive() &&
-                          mappedInput.wasLongPressed(MappedInputManager::Button::PageBack, ROTATE_HOLD_MS);
-  const bool rotateForward = !endOfBookMenuActive() &&
-                             mappedInput.wasLongPressed(MappedInputManager::Button::PageForward, ROTATE_HOLD_MS);
-  if (rotateBack || rotateForward) {
-    applyOrientation(SETTINGS.orientation == EegoreadSettings::PORTRAIT
-                         ? EegoreadSettings::LANDSCAPE_CCW : EegoreadSettings::PORTRAIT);
-    requestUpdate();
-    return;
-  }
-
   const auto touch =
       ReaderUtils::detectTouchPageTurn(renderer, mappedInput, ReaderUtils::isRtlBookLanguage(epub->getLanguage()));
 
@@ -1019,10 +1007,13 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   forcedRefreshPending = false;
   const bool cleanImageBasePending = manualRefreshPending || pagesUntilFullRefresh <= 1;
   const bool needsTextGrayscale = SETTINGS.textAntiAliasing;
-  const bool needsAnyGrayscale = needsTextGrayscale || (pageHasImages && !BoardConfig::isEegoA4());
-  const bool absoluteImageGrayscale = pageHasImages && !gpio.deviceIsX3() &&
-                                      display.getController() == HalDisplay::Controller::UC8279 &&
-                                      renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute).supported();
+  const auto controller = display.getController();
+  const bool absoluteImageGrayscale =
+      pageHasImages && !gpio.deviceIsX3() &&
+      (controller == HalDisplay::Controller::UC8279 || controller == HalDisplay::Controller::UC8279C) &&
+      renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute).supported();
+  const bool needsAnyGrayscale =
+      needsTextGrayscale || absoluteImageGrayscale || (pageHasImages && !BoardConfig::isEegoA4());
   const auto grayscale = renderer.grayscaleCapabilities(absoluteImageGrayscale ? HalDisplay::GrayscaleMode::Absolute
                                                                                : HalDisplay::GrayscaleMode::Overlay);
   const bool tiledGrayscale = needsAnyGrayscale && grayscale.stripUploads;
@@ -1103,7 +1094,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
       for (int y = 0; y < gh; y += STRIP_ROWS) {
         const int rows = (gh - y < STRIP_ROWS) ? (gh - y) : STRIP_ROWS;
         renderer.beginStripTarget(buf + static_cast<size_t>(y) * gwBytes, y, rows);
-        renderer.clearScreen(0x00);
+        renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
         renderGrayscalePass();
         renderer.endStripTarget();
       }
@@ -1176,7 +1167,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
         for (int y = 0; y < gh; y += scratchRows) {
           const int rows = (gh - y < scratchRows) ? (gh - y) : scratchRows;
           renderer.beginStripTarget(scratchData, y, rows);
-          renderer.clearScreen(0x00);
+          renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
           renderGrayscalePass();
           renderer.endStripTarget();
           renderer.writeGrayscalePlaneStrip(true, scratchData, y, rows);
@@ -1187,7 +1178,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
         for (int y = 0; y < gh; y += scratchRows) {
           const int rows = (gh - y < scratchRows) ? (gh - y) : scratchRows;
           renderer.beginStripTarget(scratchData, y, rows);
-          renderer.clearScreen(0x00);
+          renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
           renderGrayscalePass();
           renderer.endStripTarget();
           renderer.writeGrayscalePlaneStrip(false, scratchData, y, rows);

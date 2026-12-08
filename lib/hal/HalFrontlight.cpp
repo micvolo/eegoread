@@ -4,6 +4,9 @@
 
 HalFrontlight HalFrontlight::instance;
 
+bool HalFrontlight::present() const { return manager.present(); }
+bool HalFrontlight::hasColorTemperature() const { return manager.hasColorTemperature(); }
+
 void HalFrontlight::begin(const uint8_t brightness, const uint8_t warmth, const bool on) {
   // begin() runs the hardware probe (EEGO A4: an I2C ACK from the LM3630A at
   // 0x36) that decides present(), so it must come FIRST. Guarding on present()
@@ -17,8 +20,9 @@ void HalFrontlight::begin(const uint8_t brightness, const uint8_t warmth, const 
   // Brightness first: warmth applied at brightness 0 is an off write, which
   // puts the Picco LED driver in standby right before the on write.
   manager.setBrightness(lit ? lastBrightness : 0);
-  manager.setColorTemperature(warmth > 100 ? 100 : warmth);
-  LOG_INF("LIGHT", "Frontlight up: %u%% warm=%u%% %s", lastBrightness, manager.colorTemperature(), lit ? "on" : "off");
+  lastWarmth = warmth > 100 ? 100 : warmth;
+  manager.setColorTemperature(lastWarmth);
+  LOG_INF("LIGHT", "Frontlight up: %u%% warm=%u%% %s", lastBrightness, lastWarmth, lit ? "on" : "off");
 }
 
 void HalFrontlight::setBrightness(const uint8_t percent) {
@@ -27,7 +31,8 @@ void HalFrontlight::setBrightness(const uint8_t percent) {
 }
 
 void HalFrontlight::setWarmth(const uint8_t warmPercent) {
-  manager.setColorTemperature(warmPercent > 100 ? 100 : warmPercent);
+  lastWarmth = warmPercent > 100 ? 100 : warmPercent;
+  manager.setColorTemperature(lastWarmth);
 }
 
 void HalFrontlight::setOn(const bool on) {

@@ -46,13 +46,17 @@ bool HalClock::formatTime(char* buf, size_t bufSize, bool use12Hour) const {
 }
 
 // ---- frontlight ------------------------------------------------------------
+// A lit unit with warm/cool LEDs, so the light panel can be laid out.
 HalFrontlight HalFrontlight::instance;
-void HalFrontlight::begin(uint8_t brightness, uint8_t, bool on) {
+bool HalFrontlight::present() const { return true; }
+bool HalFrontlight::hasColorTemperature() const { return true; }
+void HalFrontlight::begin(uint8_t brightness, uint8_t warmth, bool on) {
   lastBrightness = brightness;
+  lastWarmth = warmth;
   lit = on;
 }
 void HalFrontlight::setBrightness(uint8_t percent) { lastBrightness = percent; }
-void HalFrontlight::setWarmth(uint8_t) {}
+void HalFrontlight::setWarmth(uint8_t warmPercent) { lastWarmth = warmPercent; }
 void HalFrontlight::setOn(bool on) { lit = on; }
 
 // ---- power -----------------------------------------------------------------

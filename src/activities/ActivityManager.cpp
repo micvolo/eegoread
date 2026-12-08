@@ -21,6 +21,7 @@
 #include "home/CrashActivity.h"
 #include "home/HomeActivity.h"
 #include "library/LibraryListActivity.h"
+#include "light/LightPanelActivity.h"
 #include "network/UsbDriveActivity.h"
 #include "reader/ReaderActivity.h"
 #include "sudoku/SudokuActivity.h"
@@ -115,6 +116,16 @@ void ActivityManager::loop() {
         return;
       }
       goHome();
+      return;
+    }
+
+    // Quick panel, over the current screen: hold a side key. The hold
+    // swallows the key's release (no page turn).
+    constexpr unsigned long PANEL_HOLD_MS = 700;
+    if (!currentActivity->isLightPanel() &&
+        (mappedInput.wasLongPressed(MappedInputManager::Button::PageBack, PANEL_HOLD_MS) ||
+         mappedInput.wasLongPressed(MappedInputManager::Button::PageForward, PANEL_HOLD_MS))) {
+      if (auto panel = makeUniqueNoThrow<LightPanelActivity>(renderer, mappedInput)) pushActivity(std::move(panel));
       return;
     }
 

@@ -4,6 +4,8 @@
 #include "FrontlightManager.h"
 
 #include <Wire.h>
+#include <algorithm>
+#include <math.h>
 #include <driver/gpio.h>  // gpio_hold_en/dis in prepareForDeepSleep()/begin()
 #ifdef FREEINK_FRONTLIGHT_LS
 #include <driver/ledc.h>
@@ -319,9 +321,21 @@ void FrontlightManager::applyLm3630a() {
   }
   if (!_i2cConfigured && !configureLm3630a()) return;
 
-  const uint8_t level = static_cast<uint16_t>(_brightness) * 255 / 100;
-  uint8_t warm = static_cast<uint16_t>(level) * _warmPercent / 100;
-  uint8_t cool = static_cast<uint16_t>(level) * (100 - _warmPercent) / 100;
+  // Both banks run in the IC's exponential mapping (control bits 4/3 clear):
+  // I = Imax * 0.85^(44 - (code + 1) / 5.8181), i.e. code = 255 + 5.8181 *
+  // ln(I / Imax) / -ln(0.85). Brightness is perceived lightness (CIE L*), so
+  // 50% looks like half the light: total intensity ((L + 16) / 116)^3. Warmth
+  // splits that intensity (not the code) between the banks, so the tone moves
+  // without the light dimming in the middle.
+  const float lightness = (_brightness + 16) / 116.0f;
+  const float total = lightness * lightness * lightness;
+  const auto codeFor = [total](const uint8_t percent) -> uint8_t {
+    if (percent == 0) return 0;
+    const float code = 255.0f + 5.8181f * logf(total * percent / 100.0f) / 0.1625189f;
+    return code < 1.0f ? 0 : static_cast<uint8_t>(std::min(code, 255.0f) + 0.5f);
+  };
+  uint8_t warm = codeFor(_warmPercent);
+  uint8_t cool = codeFor(static_cast<uint8_t>(100 - _warmPercent));
   // The IC ignores brightness codes 1..3; preserve a visible nonzero request.
   if (warm != 0 && warm < 4) warm = 4;
   if (cool != 0 && cool < 4) cool = 4;

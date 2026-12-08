@@ -477,10 +477,10 @@ void setup() {
   }
   wakeMark("sd+state");
   SETTINGS.loadFromFile();
-  SETTINGS.fontPointSize = 16;
+  SETTINGS.fontPointSize = 18;
   SETTINGS.paragraphAlignment = EegoreadSettings::JUSTIFIED;
   SETTINGS.lineSpacing = EegoreadSettings::LINE_SPACING_120;
-  // Reading orientation is persisted; the side keys toggle portrait/landscape.
+  // Side keys turn on release; holding one opens the quick panel (rotation, light).
   SETTINGS.longPressButtonBehavior = EegoreadSettings::ORIENTATION_CHANGE;
   SETTINGS.extraParagraphSpacing = 1;
   // No status bar: the page is only text; progress lives in book info.
@@ -491,8 +491,8 @@ void setup() {
   SETTINGS.paragraphIndentSpaces = 0;
   SETTINGS.showReaderMenu = EegoreadSettings::READER_MENU_TAP;
   SETTINGS.screenMargin = EegoreadSettings::SCREEN_MARGIN_MIN;
-  SETTINGS.refreshFrequency = EegoreadSettings::REFRESH_15;
-  SETTINGS.textAntiAliasing = 1;
+  SETTINGS.refreshFrequency = EegoreadSettings::REFRESH_10;
+  SETTINGS.textAntiAliasing = 0;
   SETTINGS.pageTurnGesture = EegoreadSettings::TAP_AND_SWIPE;
   SETTINGS.previousPageGesture = EegoreadSettings::TAP_AND_SWIPE;
   // Power is instant like every other key: a tap sleeps, a tap wakes.
