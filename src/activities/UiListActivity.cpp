@@ -172,9 +172,11 @@ void UiListActivity::loop() {
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
     auto& n = activeNav();
+    const int count = listCount();
     const int rows = swipeRows(n.inputPageRows());
     const int delta = swipe == MappedInputManager::SwipeDir::Up ? rows : -rows;
-    LOG_DBG("LIST", "%s swipe delta=%d count=%d", name.c_str(), delta, listCount());
+    if (!n.canScroll(delta, count)) return;
+    LOG_DBG("LIST", "%s swipe delta=%d count=%d", name.c_str(), delta, count);
     n.requestScroll(delta);
     requestUpdate();
     return;

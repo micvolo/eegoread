@@ -75,6 +75,8 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   int viewportHeight = 0;  // set by the render task, read by input
   int firstTappable = 0;   // rows cut above the viewport do not take taps
   std::atomic<int> pendingScroll{0};
+  std::atomic<int> publishedScrollY{0};
+  std::atomic<int> maxScrollY{0};
   void measureLayout(UiScreen& screen, const freeink::ui::ListProps& props, int16_t width);
   int rowStart(int index) const;
   int rowAt(int y) const;

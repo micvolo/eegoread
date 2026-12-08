@@ -253,6 +253,7 @@ struct ListNav {
     rebuildNeeded = other.rebuildNeeded;
     pendingScroll_.store(other.pendingScroll_.load());
     publishedPageRows_.store(other.publishedPageRows_.load());
+    publishedTop_.store(other.publishedTop_.load());
     layoutSelected_ = other.layoutSelected_;
     return *this;
   }
@@ -277,6 +278,16 @@ struct ListNav {
   // Safe to read while a render is measuring a new page.
   int inputPageRows() const { return publishedPageRows_.load(); }
 
+  // Whether scrolling by deltaRows can move the viewport within [0, count).
+  bool canScroll(const int deltaRows, const int count) const {
+    const int page = publishedPageRows_.load();
+    if (count <= page) return false;
+    const int effectiveTop = publishedTop_.load() + pendingScroll_.load();
+    if (deltaRows < 0) return effectiveTop > 0;
+    if (deltaRows > 0) return effectiveTop + page < count;
+    return false;
+  }
+
   void reset(const int selectedIndex = 0) {
     selected = selectedIndex;
     top = 0;
@@ -288,6 +299,7 @@ struct ListNav {
     rebuildNeeded = false;
     pendingScroll_.store(0);
     publishedPageRows_.store(1);
+    publishedTop_.store(0);
     layoutSelected_ = selectedIndex;
   }
 
@@ -313,6 +325,7 @@ struct ListNav {
   // if even a viewport starting at the selection cannot fit the row.
   void onListRendered(const uint16_t effectiveTop, const int drawn, const bool selectedDrawn) {
     top = effectiveTop;
+    publishedTop_.store(effectiveTop);
     publishedPageRows_.store(drawn > 0 ? drawn : 1);
     if (drawn > 0) drawnRows = drawn;
     if (!followPending) return;
@@ -400,6 +413,7 @@ struct ListNav {
  private:
   std::atomic<int> pendingScroll_{0};
   std::atomic<int> publishedPageRows_{1};
+  std::atomic<int> publishedTop_{0};
   int layoutSelected_ = 0;
 };
 

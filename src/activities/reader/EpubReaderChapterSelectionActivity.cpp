@@ -228,6 +228,9 @@ bool EpubReaderChapterSelectionActivity::handleCustomInput() {
   if (swipe == MappedInputManager::SwipeDir::Up) direction = 1;
   if (swipe == MappedInputManager::SwipeDir::Down) direction = -1;
   if (direction == 0) return false;
+  const int current = publishedScrollY.load() + pendingScroll.load();
+  const int limit = maxScrollY.load();
+  if ((direction < 0 && current <= 0) || (direction > 0 && current >= limit)) return true;
   // Keep half the sheet in view, so clipped notes and chapters can be
   // brought fully into view without jumping past the surrounding text.
   const int step = std::max(1, viewportHeight / 2);
@@ -364,6 +367,8 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   viewportHeight = view.height;
   const int maxScroll = std::max(0, layout.total - view.height);
   scrollY = std::clamp(scrollY + pendingScroll.exchange(0), 0, maxScroll);
+  publishedScrollY.store(scrollY);
+  maxScrollY.store(maxScroll);
 
   const fui::Rect previousClip = target.clipRect();
   target.setClipRect(view);
