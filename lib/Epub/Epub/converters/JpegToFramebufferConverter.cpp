@@ -1,7 +1,9 @@
 #include "JpegToFramebufferConverter.h"
 
+#include <BitmapHelpers.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
+#include <HalMemory.h>
 #include <HalStorage.h>
 #include <JPEGDEC.h>
 #include <Logging.h>
@@ -49,6 +51,7 @@ struct JpegContext {
 
   PixelCache cache;
   bool caching{false};
+  uint8_t* grayBuf{nullptr};  // optional PSRAM 8-bit image for bilinear + Atkinson pass
 
   uint32_t lastYieldMs{0};  // throttle state for yieldDuringDecode()
 };
@@ -176,6 +179,95 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
   if (dstXEnd > clampXMax) dstXEnd = clampXMax;
 
   if (dstYStart >= dstYEnd || dstXStart >= dstXEnd) return 1;
+
+  // High-quality PSRAM path: accumulate 8-bit grayscale with bilinear/box
+  // resampling (never nearest-neighbor), then run Atkinson 2-bit error diffusion
+  // over the full image after decode completes.
+  if (ctx->grayBuf) {
+    const int bufW = ctx->dstWidth;
+    const int bufH = ctx->dstHeight;
+    const int y0 = std::max(0, dstYStart);
+    const int y1 = std::min(bufH, dstYEnd);
+    const int x0 = std::max(0, dstXStart);
+    const int x1 = std::min(bufW, dstXEnd);
+    if (y0 >= y1 || x0 >= x1) return 1;
+
+    if (fineScaleFPX == FP_ONE && fineScaleFPY == FP_ONE) {
+      for (int dstY = y0; dstY < y1; ++dstY) {
+        const int ly = dstY - blockY;
+        if (ly < 0 || ly >= blockH) continue;
+        const uint8_t* srcRow = &pixels[ly * stride];
+        uint8_t* dstRow = &ctx->grayBuf[dstY * bufW];
+        for (int dstX = x0; dstX < x1; ++dstX) {
+          const int lx = dstX - blockX;
+          if (lx >= 0 && lx < validW) dstRow[dstX] = srcRow[lx];
+        }
+      }
+    } else if (invScaleFPX <= 2 * FP_ONE && invScaleFPY <= 2 * FP_ONE) {
+      for (int dstY = y0; dstY < y1; ++dstY) {
+        const int32_t srcFyFP = dstY * invScaleFPY;
+        const int32_t fy = srcFyFP & FP_MASK;
+        const int32_t fyInv = FP_ONE - fy;
+        int ly0 = (srcFyFP >> FP_SHIFT) - blockY;
+        int ly1 = ly0 + 1;
+        if (ly0 < 0) ly0 = 0;
+        if (ly0 >= blockH) ly0 = blockH - 1;
+        if (ly1 < 0) ly1 = 0;
+        if (ly1 >= blockH) ly1 = blockH - 1;
+        const uint8_t* row0 = &pixels[ly0 * stride];
+        const uint8_t* row1 = &pixels[ly1 * stride];
+        uint8_t* dstRow = &ctx->grayBuf[dstY * bufW];
+        for (int dstX = x0; dstX < x1; ++dstX) {
+          const int32_t srcFxFP = dstX * invScaleFPX;
+          const int32_t fx = srcFxFP & FP_MASK;
+          const int32_t fxInv = FP_ONE - fx;
+          int lx0 = (srcFxFP >> FP_SHIFT) - blockX;
+          int lx1 = lx0 + 1;
+          if (lx0 < 0) lx0 = 0;
+          if (lx0 >= validW) lx0 = validW - 1;
+          if (lx1 < 0) lx1 = 0;
+          if (lx1 >= validW) lx1 = validW - 1;
+          const int top = ((int)row0[lx0] * fxInv + (int)row0[lx1] * fx) >> FP_SHIFT;
+          const int bot = ((int)row1[lx0] * fxInv + (int)row1[lx1] * fx) >> FP_SHIFT;
+          dstRow[dstX] = static_cast<uint8_t>((top * fyInv + bot * fy) >> FP_SHIFT);
+        }
+      }
+    } else {
+      // Heavy downscale: box-average the source footprint inside this MCU block.
+      for (int dstY = y0; dstY < y1; ++dstY) {
+        int sy0 = ((dstY * invScaleFPY) >> FP_SHIFT) - blockY;
+        int sy1 = (((dstY + 1) * invScaleFPY + FP_MASK) >> FP_SHIFT) - blockY;
+        if (sy0 < 0) sy0 = 0;
+        if (sy1 > blockH) sy1 = blockH;
+        if (sy0 >= sy1) {
+          sy0 = std::clamp(sy0, 0, blockH - 1);
+          sy1 = sy0 + 1;
+        }
+        uint8_t* dstRow = &ctx->grayBuf[dstY * bufW];
+        for (int dstX = x0; dstX < x1; ++dstX) {
+          int sx0 = ((dstX * invScaleFPX) >> FP_SHIFT) - blockX;
+          int sx1 = (((dstX + 1) * invScaleFPX + FP_MASK) >> FP_SHIFT) - blockX;
+          if (sx0 < 0) sx0 = 0;
+          if (sx1 > validW) sx1 = validW;
+          if (sx0 >= sx1) {
+            sx0 = std::clamp(sx0, 0, validW - 1);
+            sx1 = sx0 + 1;
+          }
+          uint32_t sum = 0;
+          uint32_t cnt = 0;
+          for (int sy = sy0; sy < sy1; ++sy) {
+            const uint8_t* row = &pixels[sy * stride];
+            for (int sx = sx0; sx < sx1; ++sx) {
+              sum += row[sx];
+              ++cnt;
+            }
+          }
+          dstRow[dstX] = static_cast<uint8_t>(sum / cnt);
+        }
+      }
+    }
+    return 1;
+  }
 
   // Pre-compute orientation and render-mode state once per callback invocation
   DirectPixelWriter pw;
@@ -504,10 +596,15 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   jpeg->setPixelType(EIGHT_BIT_GRAYSCALE);
   jpeg->setUserPointer(&ctx);
 
-  // Start streaming the pixel cache to disk. The band only needs to hold the
-  // tallest single decode block: a JPEGDEC MCU cell is at most 16 scaled-source
-  // rows tall, which our fine scale maps to this many output rows.
-  ctx.caching = !config.cachePath.empty();
+  const size_t grayBytes = static_cast<size_t>(destWidth) * static_cast<size_t>(destHeight);
+  auto psramGray = HalMemory::allocatePsram(grayBytes);
+  if (psramGray) {
+    memset(psramGray.get(), 0xFF, grayBytes);
+    ctx.grayBuf = psramGray.get();
+  }
+
+  // Start streaming the pixel cache to disk only on the non-PSRAM fallback path.
+  ctx.caching = !ctx.grayBuf && !config.cachePath.empty();
   if (ctx.caching) {
     const int maxBlockDstRows = (int)(((int64_t)16 * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
     if (!ctx.cache.begin(config.cachePath, destWidth, destHeight, config.x, config.y, maxBlockDstRows)) {
@@ -527,13 +624,63 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
     return false;
   }
 
-  LOG_DBG("JPG", "JPEG decoding complete - render time: %lu ms", decodeTime);
+  if (ctx.grayBuf) {
+    // Full-image 2-bit Atkinson error-diffusion dithering with linear 4-gray thresholds.
+    AtkinsonDitherer ditherer(destWidth, /*originalThresholds=*/true);
+    DirectPixelWriter pw;
+    pw.init(renderer);
 
-  // Finalize the streamed cache file. Note: a flush failure mid-decode clears
-  // ctx.caching (the partial file is dropped), so re-read the flag here.
-  if (ctx.caching) {
+    HalFile cacheFile;
+    const int cacheBytesPerRow = (destWidth + 3) / 4;
+    std::unique_ptr<uint8_t[]> cacheRow;
+    bool writeCache = false;
+    if (!config.cachePath.empty()) {
+      cacheRow = makeUniqueNoThrow<uint8_t[]>(cacheBytesPerRow);
+      if (cacheRow && Storage.openFileForWrite("JPG", config.cachePath, cacheFile)) {
+        const uint16_t hdr[2] = {static_cast<uint16_t>(destWidth), static_cast<uint16_t>(destHeight)};
+        writeCache = (cacheFile.write(reinterpret_cast<const uint8_t*>(hdr), 4) == 4);
+        if (!writeCache) {
+          cacheFile.close();
+          Storage.remove(config.cachePath.c_str());
+        }
+      }
+    }
+
+    for (int dstY = 0; dstY < destHeight; ++dstY) {
+      const int outY = config.y + dstY;
+      const bool rowInBounds = (outY >= 0 && outY < ctx.screenHeight);
+      if (rowInBounds) pw.beginRow(outY);
+      if (writeCache) memset(cacheRow.get(), 0, cacheBytesPerRow);
+      const uint8_t* srcRow = &ctx.grayBuf[static_cast<size_t>(dstY) * destWidth];
+      for (int dstX = 0; dstX < destWidth; ++dstX) {
+        const uint8_t gray = srcRow[dstX];
+        uint8_t val;
+        if (config.useDithering) {
+          val = ditherer.processPixel(gray, dstX);
+        } else {
+          val = gray / 85;
+          if (val > 3) val = 3;
+        }
+        const int outX = config.x + dstX;
+        if (rowInBounds && outX >= 0 && outX < ctx.screenWidth) pw.writePixel(outX, val);
+        if (writeCache) cacheRow[dstX >> 2] |= static_cast<uint8_t>((val & 0x03) << (6 - (dstX & 3) * 2));
+      }
+      ditherer.nextRow();
+      if (writeCache && cacheFile.write(cacheRow.get(), cacheBytesPerRow) != static_cast<size_t>(cacheBytesPerRow)) {
+        writeCache = false;
+        cacheFile.close();
+        Storage.remove(config.cachePath.c_str());
+      }
+    }
+    if (writeCache) {
+      cacheFile.close();
+      cacheWritten = true;
+    }
+  } else if (ctx.caching) {
     cacheWritten = ctx.cache.finalize();
   }
+
+  LOG_DBG("JPG", "JPEG decoding complete - render time: %lu ms", decodeTime);
 
   return true;
 }

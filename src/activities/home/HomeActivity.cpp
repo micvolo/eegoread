@@ -2,6 +2,7 @@
 
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
+#include <HalMemory.h>
 #include <I18n.h>
 
 #include "RecentBooksStore.h"
@@ -81,6 +82,28 @@ void HomeActivity::render(RenderLock&& lock) {
   if (cleanInitialRefresh) {
     renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
     cleanInitialRefresh = false;
+  }
+  const auto caps = renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute);
+  if (book.present() && !book.coverPath.empty() && caps.supported() && caps.stripUploads) {
+    const int gh = renderer.getDisplayHeight();
+    const int gwBytes = renderer.getDisplayWidthBytes();
+    auto plane = HalMemory::allocatePsram(static_cast<size_t>(gwBytes) * gh);
+    if (plane && renderer.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, HalDisplay::FAST_REFRESH)) {
+      for (const bool lsb : {true, false}) {
+        renderer.setRenderMode(lsb ? GfxRenderer::GRAYSCALE_LSB : GfxRenderer::GRAYSCALE_MSB);
+        renderer.beginStripTarget(plane.get(), 0, gh);
+        renderer.clearScreen(0xFF);
+        drawChrome();
+        renderUi();
+        drawFooter();
+        renderer.endStripTarget();
+        renderer.writeGrayscalePlaneStrip(lsb, plane.get(), 0, gh);
+      }
+      renderer.displayGrayBuffer();
+      renderer.setRenderMode(GfxRenderer::BW);
+      renderer.cleanupGrayscaleWithFrameBuffer();
+      return;
+    }
   }
   UiListActivity::render(std::move(lock));
 }

@@ -39,15 +39,17 @@ void HomeCoverCache::prepare() {
 
 bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path, const bool fitArtwork,
                            const char* title, const char* author) {
+  const bool bwMode = renderer.getRenderMode() == GfxRenderer::BW;
+  if (!bwMode && !renderer.grayPlanesAreAbsolute()) return true;
   if (index >= cachedCovers.size()) return false;
   auto& cached = cachedCovers[index];
   uint8_t* const cacheData = coverCache.get();
-  if (coverCache && cached.valid && cached.rect.x == rect.x && cached.rect.y == rect.y &&
+  if (bwMode && coverCache && cached.valid && cached.rect.x == rect.x && cached.rect.y == rect.y &&
       cached.rect.width == rect.width && cached.rect.height == rect.height &&
       renderer.copyBufferToRegion(rect.x, rect.y, rect.width, rect.height, cacheData + cached.offset, cached.bytes)) {
     return true;
   }
-  cached.valid = false;
+  if (bwMode) cached.valid = false;
   bool drawn = false;
   if (!path.empty() && Storage.openFileForRead("HOME", path, coverFile)) {
     if (coverBitmap.parseHeaders() == BmpReaderError::Ok && coverBitmap.getWidth() > 0 && coverBitmap.getHeight() > 0) {
@@ -80,7 +82,7 @@ bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path
   if (!drawn) {
     GUI.drawCoverPlaceholder(renderer, Rect{rect.x, rect.y, rect.width, rect.height}, title, author);
   }
-  if (coverCache) {
+  if (bwMode && coverCache) {
     const size_t needed = renderer.getRegionByteSize(rect.x, rect.y, rect.width, rect.height);
     if (needed > cached.bytes && needed <= coverCacheCapacity - coverCacheUsed) {
       cached.offset = coverCacheUsed;

@@ -28,11 +28,26 @@ Book currentBook() {
   if (!book.present()) return book;
   book.coverHeight = HomeCoverCache::THUMB_HEIGHT;
   book.coverPath = UITheme::getCoverThumbPath(book.info.coverBmpPath, book.coverHeight);
-  // Home only reads ready artwork; EPUB parsing and image conversion belong
-  // to book loading. Reuse old artwork until this book is opened again.
+  // Prefer the 4-gray thumbnail even when recent.json still holds an older
+  // thumb_[HEIGHT].bmp path; fall back to the existing file until the book is reopened.
+  if (!book.coverPath.empty()) {
+    const size_t legacyPos = book.coverPath.rfind("/thumb_");
+    if (legacyPos != std::string::npos) {
+      std::string grayPath = book.coverPath;
+      grayPath.replace(legacyPos, 7, "/thumb4g_");
+      if (Storage.exists(grayPath.c_str())) book.coverPath = std::move(grayPath);
+    }
+  }
   if (!book.coverPath.empty() && !Storage.exists(book.coverPath.c_str())) {
-    book.coverPath = UITheme::getCoverThumbPath(book.info.coverBmpPath, 480);
-    if (!Storage.exists(book.coverPath.c_str())) book.coverPath.clear();
+    const size_t grayPos = book.coverPath.rfind("/thumb4g_");
+    if (grayPos != std::string::npos) {
+      std::string legacyPath = book.coverPath;
+      legacyPath.replace(grayPos, 9, "/thumb_");
+      if (Storage.exists(legacyPath.c_str())) book.coverPath = std::move(legacyPath);
+    }
+  }
+  if (!book.coverPath.empty() && !Storage.exists(book.coverPath.c_str())) {
+    book.coverPath.clear();
   }
   return book;
 }

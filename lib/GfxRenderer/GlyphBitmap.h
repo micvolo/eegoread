@@ -9,7 +9,7 @@
 namespace glyphBitmap {
 
 // Framebuffer plane a glyph is painted into.
-enum class Plane : uint8_t { BW, GrayLSB, GrayMSB };
+enum class Plane : uint8_t { BW, GrayLSB, GrayMSB, AbsoluteGrayLSB, AbsoluteGrayMSB };
 
 // Position of glyph pixel (0, 0) plus the step for one move along the glyph's
 // x and y axes, all in one coordinate space. The axes must describe an
@@ -85,11 +85,12 @@ __attribute__((always_inline)) inline void paint(uint8_t* buffer, int destinatio
 // bitmap: rows are contiguous, MSB first, 1 or 2 bits per pixel; widths need
 //   not be byte-aligned. 2bpp values are 0=white, 1=light gray, 2=dark gray,
 //   3=black. 1bpp value 1 is ink.
-// plane: which 2bpp values are painted. BW paints every non-white value and
-//   honours state (true clears the bit, i.e. black). The gray planes only ever
-//   set bits, because there 0 means leave alone and 1 means update: MSB paints
-//   both grays, LSB paints dark gray only. 1bpp glyphs paint ink with state on
-//   every plane.
+// plane: which 2bpp values are painted. BW paints dark gray and black (>=50%
+//   coverage) and honours state (true clears the bit, i.e. black). Overlay gray
+//   planes only ever set bits (0 = leave alone, 1 = update): GrayMSB paints
+//   both grays, GrayLSB paints dark gray only. Absolute gray planes encode all
+//   four levels directly into (MSB, LSB): white=11, light=10, dark=01, black=00
+//   when state is true. 1bpp glyphs paint ink with state on every plane.
 // Clipping happens before pixel decoding, so fully hidden glyphs cost nothing.
 inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plane plane, bool state,
                  const Target& target, Clip clip) {
@@ -97,8 +98,25 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plan
   uint8_t levels = 0x02;
   bool clearBits = state;
   if (twoBit) {
-    levels = plane == Plane::BW ? 0x0e : plane == Plane::GrayMSB ? 0x06 : 0x04;
-    if (plane != Plane::BW) clearBits = false;
+    switch (plane) {
+      case Plane::BW:
+        levels = 0x0c;
+        break;
+      case Plane::GrayMSB:
+        levels = 0x06;
+        clearBits = false;
+        break;
+      case Plane::GrayLSB:
+        levels = 0x04;
+        clearBits = false;
+        break;
+      case Plane::AbsoluteGrayMSB:
+        levels = 0x0c;
+        break;
+      case Plane::AbsoluteGrayLSB:
+        levels = 0x0a;
+        break;
+    }
   }
 
   // Intersect with the glyph bounds, then with the panel width and the

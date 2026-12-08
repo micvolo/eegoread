@@ -612,9 +612,11 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
   physical.dyX = nextX - physical.x;
   physical.dyY = nextY - physical.y;
 
-  const glyphBitmap::Plane plane = mode == BW              ? glyphBitmap::Plane::BW
-                                   : mode == GRAYSCALE_MSB ? glyphBitmap::Plane::GrayMSB
-                                                           : glyphBitmap::Plane::GrayLSB;
+  const glyphBitmap::Plane plane =
+      mode == BW ? glyphBitmap::Plane::BW
+      : absoluteGrayPlanes
+          ? (mode == GRAYSCALE_MSB ? glyphBitmap::Plane::AbsoluteGrayMSB : glyphBitmap::Plane::AbsoluteGrayLSB)
+          : (mode == GRAYSCALE_MSB ? glyphBitmap::Plane::GrayMSB : glyphBitmap::Plane::GrayLSB);
   glyphBitmap::draw(bitmap, width, height, twoBit, plane, state, target, clip);
 }
 
@@ -838,19 +840,20 @@ const char* resolveVisualText(const char* text, std::string& visualBuffer, const
 
 void GfxRenderer::drawLine(int x1, int y1, int x2, int y2, const bool state) const {
   if (fontCacheManager_ && fontCacheManager_->isScanning()) return;
+  const bool pixelState = (renderMode != BW && !absoluteGrayPlanes) ? true : state;
   if (x1 == x2) {
     if (y2 < y1) {
       std::swap(y1, y2);
     }
     for (int y = y1; y <= y2; y++) {
-      drawPixel(x1, y, state);
+      drawPixel(x1, y, pixelState);
     }
   } else if (y1 == y2) {
     if (x2 < x1) {
       std::swap(x1, x2);
     }
     for (int x = x1; x <= x2; x++) {
-      drawPixel(x, y1, state);
+      drawPixel(x, y1, pixelState);
     }
   } else {
     // Bresenham's line algorithm — integer arithmetic only
@@ -863,7 +866,7 @@ void GfxRenderer::drawLine(int x1, int y1, int x2, int y2, const bool state) con
 
     int err = dx - dy;
     while (true) {
-      drawPixel(x1, y1, state);
+      drawPixel(x1, y1, pixelState);
       if (x1 == x2 && y1 == y2) break;
       int e2 = 2 * err;
       if (e2 > -dy) {
@@ -1099,6 +1102,25 @@ void GfxRenderer::fillRectImpl(const int x, const int y, const int width, const 
   const uint8_t headMask = static_cast<uint8_t>(0xFFu >> (phyX0 & 7));
   const uint8_t tailMask = static_cast<uint8_t>(0xFFu << (7 - (phyX1 & 7)));
   const int32_t panelStride = static_cast<int32_t>(panelWidthBytes);
+
+  if (renderMode != BW && !absoluteGrayPlanes) {
+    // Overlay gray masks use 0 = keep B/W base and 1 = gray. Any solid or
+    // dithered rect fill clears mask bits in the rect so white/dither boxes do
+    // not turn gray during UI/reader overlay passes.
+    for (int py = phyY0; py <= phyY1; ++py) {
+      uint8_t* row = target + static_cast<int32_t>(py - originY) * panelStride;
+      if (byteStart == byteEnd) {
+        row[byteStart] &= static_cast<uint8_t>(~(headMask & tailMask));
+      } else {
+        row[byteStart] &= static_cast<uint8_t>(~headMask);
+        if (byteEnd > byteStart + 1) {
+          memset(row + byteStart + 1, 0x00u, byteEnd - byteStart - 1);
+        }
+        row[byteEnd] &= static_cast<uint8_t>(~tailMask);
+      }
+    }
+    return;
+  }
 
   if constexpr (C == Color::Black || C == Color::White) {
     // Solid fill. Framebuffer: 0 = black, 1 = white.

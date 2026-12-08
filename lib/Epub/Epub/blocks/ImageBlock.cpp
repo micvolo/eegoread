@@ -32,12 +32,12 @@ void ImageBlock::setExtractor(void* ctx, ExtractFn fn) {
 namespace {
 
 std::string getCachePath(const std::string& imagePath) {
-  // Replace extension with .pxc (pixel cache)
+  // Replace extension with .px2 (high-quality Atkinson 4-gray pixel cache)
   size_t dotPos = imagePath.rfind('.');
   if (dotPos != std::string::npos) {
-    return imagePath.substr(0, dotPos) + ".pxc";
+    return imagePath.substr(0, dotPos) + ".px2";
   }
-  return imagePath + ".pxc";
+  return imagePath + ".px2";
 }
 
 bool readValidCacheHeader(HalFile& cacheFile, const int expectedWidth, const int expectedHeight, uint16_t& cachedWidth,
