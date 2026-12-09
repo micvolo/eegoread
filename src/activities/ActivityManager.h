@@ -86,6 +86,7 @@ class ActivityManager {
   void goToSudoku();
   void goToChess();
   void goToOthello();
+  void goToCheckers();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
   void goToSleep(bool fromTimeout = false);
   void goToBoot();

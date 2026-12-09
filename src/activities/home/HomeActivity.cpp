@@ -17,7 +17,7 @@ void HomeActivity::onEnter() {
   book = home_layout::currentBook();
   // The open book sits on top (drawn by home_layout); the list is the menu.
   // No file transfer entry: the SD is mounted from the Mac (./eegoread sd).
-  const char* labels[MENU_COUNT] = {tr(STR_LIBRARY), tr(STR_SUDOKU), tr(STR_CHESS), tr(STR_OTHELLO)};
+  const char* labels[MENU_COUNT] = {tr(STR_LIBRARY), tr(STR_SUDOKU), tr(STR_CHESS), tr(STR_OTHELLO), tr(STR_CHECKERS)};
   for (int i = 0; i < MENU_COUNT; i++) {
     rows[i] = {};
     rows[i].label = labels[i];
@@ -71,8 +71,11 @@ void HomeActivity::activateIndex(int index) {
     case 2:
       activityManager.goToChess();
       break;
-    default:
+    case 3:
       activityManager.goToOthello();
+      break;
+    default:
+      activityManager.goToCheckers();
       break;
   }
 }

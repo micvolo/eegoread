@@ -12,7 +12,7 @@ class GfxRenderer;
 // (cover, then full centered title and author), the menu anchored below.
 namespace home_layout {
 
-constexpr int MENU_COUNT = 4;
+constexpr int MENU_COUNT = 5;
 
 // The book Home shows: the most recent one still on the card.
 struct Book {

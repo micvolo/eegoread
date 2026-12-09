@@ -15,6 +15,7 @@
 #include "HapticFeedback.h"
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
+#include "checkers/CheckersActivity.h"
 #include "chess/ChessActivity.h"
 #include "othello/OthelloActivity.h"
 #include "components/HeaderBackTapTarget.h"
@@ -283,6 +284,15 @@ void ActivityManager::goToOthello() {
   auto activity = makeUniqueNoThrow<OthelloActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: Othello activity (%u bytes)", static_cast<unsigned>(sizeof(OthelloActivity)));
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
+void ActivityManager::goToCheckers() {
+  auto activity = makeUniqueNoThrow<CheckersActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: Checkers activity (%u bytes)", static_cast<unsigned>(sizeof(CheckersActivity)));
     return;
   }
   replaceActivity(std::move(activity));
