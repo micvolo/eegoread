@@ -69,6 +69,7 @@ bool buttonContactClosed() { return gpio.rawInputActive(); }
 
 EpubReaderActivity::~EpubReaderActivity() {
   ImageBlock::setExtractor(nullptr, nullptr);
+  ImageBlock::setPsramExtractor(nullptr, nullptr);
   // ActivityManager destroys activities with its RenderLock already held;
   // taking another here self-deadlocks (renderingMutex is non-recursive).
 
@@ -110,6 +111,9 @@ bool EpubReaderActivity::loadBook() {
   ImageBlock::clearRenderFailures();
   ImageBlock::setExtractor(epub.get(), [](void* ctx, const char* src, const char* dest) {
     return static_cast<Epub*>(ctx)->extractItemToFile(src, dest);
+  });
+  ImageBlock::setPsramExtractor(epub.get(), [](void* ctx, const char* src, size_t* sizeOut) {
+    return static_cast<Epub*>(ctx)->readItemContentsToPsram(src, sizeOut);
   });
 
   epub->setupCacheDir();
@@ -1034,21 +1038,31 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     if (absoluteImageGrayscale || BoardConfig::isEegoA4()) renderStatusBar();
   };
 
-  if (pageHasImagesNeedingDecode) {
+  // On EEGO A4, PSRAM image decoding is fast enough that flashing a placeholder
+  // FAST_REFRESH (~450ms) makes page turns feel slower rather than faster, and
+  // absolute 4-gray planes replace the entire screen without using a BW base.
+  const bool skipBwPassForAbsoluteImage = absoluteImageGrayscale && tiledGrayscale;
+  if (pageHasImagesNeedingDecode && !BoardConfig::isEegoA4()) {
     page->renderWithImagePlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop);
     renderStatusBar();
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     renderer.clearScreen();
   }
 
-  page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
-  renderStatusBar();
+  if (!skipBwPassForAbsoluteImage) {
+    page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
+    renderStatusBar();
+  }
   const auto tBwRender = millis();
 
   if (absoluteImageGrayscale) {
     const auto baseMode = cleanImageBasePending ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
     if (!renderer.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, baseMode)) {
       LOG_ERR("ERS", "Could not start absolute image page; displaying B/W");
+      if (skipBwPassForAbsoluteImage) {
+        page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
+        renderStatusBar();
+      }
       ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
       return;
     }
@@ -1182,6 +1196,12 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
           renderGrayscalePass();
           renderer.endStripTarget();
           renderer.writeGrayscalePlaneStrip(false, scratchData, y, rows);
+          if (skipBwPassForAbsoluteImage) {
+            // Keep the BW framebuffer populated (MSB = black/dark vs light/white)
+            // so overlays, popups and screenshots see the page without a BW render.
+            memcpy(renderer.getFrameBuffer() + static_cast<size_t>(y) * gwBytes, scratchData,
+                   static_cast<size_t>(rows) * gwBytes);
+          }
         }
         const auto tGrayMsb = millis();
 

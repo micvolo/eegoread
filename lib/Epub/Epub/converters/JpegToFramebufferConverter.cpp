@@ -492,38 +492,20 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   return decodeToFramebuffer(imagePath, renderer, config, cacheWritten);
 }
 
-bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath, GfxRenderer& renderer,
-                                                     const RenderConfig& config, bool& cacheWritten) {
-  cacheWritten = false;
-  LOG_DBG("JPG", "Decoding JPEG: %s", imagePath.c_str());
-
-  size_t freeHeap = ESP.getFreeHeap();
-  if (freeHeap < MIN_FREE_HEAP_FOR_JPEG) {
-    LOG_ERR("JPG", "Not enough heap for JPEG decoder (%u free, need %u)", freeHeap, MIN_FREE_HEAP_FOR_JPEG);
-    return false;
-  }
-
-  std::unique_ptr<JPEGDEC> jpeg(new (std::nothrow) JPEGDEC());
-  if (!jpeg) {
-    LOG_ERR("JPG", "Failed to allocate JPEG decoder");
-    return false;
-  }
-
+namespace {
+bool decodeOpenedJpeg(JPEGDEC& jpeg, const char* label, GfxRenderer& renderer, const RenderConfig& config,
+                      bool& cacheWritten) {
   JpegContext ctx;
   ctx.renderer = &renderer;
   ctx.config = &config;
   ctx.screenWidth = renderer.getScreenWidth();
   ctx.screenHeight = renderer.getScreenHeight();
 
-  int rc = jpeg->open(imagePath.c_str(), jpegOpen, jpegClose, jpegRead, jpegSeek, jpegDrawCallback);
-  const ScopedCleanup cleanup{[&jpeg]() { jpeg->close(); }};
-  if (rc != 1) {
-    LOG_ERR("JPG", "Failed to open JPEG (err=%d): %s", jpeg->getLastError(), imagePath.c_str());
+  ImageDimensions sourceDimensions;
+  if (!ImageToFramebufferDecoder::validateAndStoreDimensions(jpeg.getWidth(), jpeg.getHeight(), sourceDimensions,
+                                                             "JPEG")) {
     return false;
   }
-
-  ImageDimensions sourceDimensions;
-  if (!validateAndStoreDimensions(jpeg->getWidth(), jpeg->getHeight(), sourceDimensions, "JPEG")) return false;
   const int srcWidth = sourceDimensions.width;
   const int srcHeight = sourceDimensions.height;
   const float cropX = std::clamp(config.sourceCropX, 0.0f, 0.99f);
@@ -531,7 +513,7 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   const int visibleWidth = srcWidth - 2 * static_cast<int>(srcWidth * cropX / 2);
   const int visibleHeight = srcHeight - 2 * static_cast<int>(srcHeight * cropY / 2);
 
-  bool isProgressive = jpeg->getJPEGType() == JPEG_MODE_PROGRESSIVE;
+  bool isProgressive = jpeg.getJPEGType() == JPEG_MODE_PROGRESSIVE;
   if (isProgressive) {
     LOG_INF("JPG", "Progressive JPEG detected - decoding DC coefficients only (lower quality)");
   }
@@ -570,8 +552,7 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   }
 
   if (destWidth <= 0 || destHeight <= 0) {
-    LOG_ERR("JPG", "Degenerate output dimensions %dx%d for %s, skipping render", destWidth, destHeight,
-            imagePath.c_str());
+    LOG_ERR("JPG", "Degenerate output dimensions %dx%d for %s, skipping render", destWidth, destHeight, label);
     return false;
   }
 
@@ -593,8 +574,8 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
           isProgressive ? " [progressive]" : "");
 
   // Set pixel type to 8-bit grayscale (must be after open())
-  jpeg->setPixelType(EIGHT_BIT_GRAYSCALE);
-  jpeg->setUserPointer(&ctx);
+  jpeg.setPixelType(EIGHT_BIT_GRAYSCALE);
+  jpeg.setUserPointer(&ctx);
 
   const size_t grayBytes = static_cast<size_t>(destWidth) * static_cast<size_t>(destHeight);
   auto psramGray = HalMemory::allocatePsram(grayBytes);
@@ -615,11 +596,11 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
 
   unsigned long decodeStart = millis();
   ctx.lastYieldMs = decodeStart;
-  rc = jpeg->decode(0, 0, jpegScaleOption);
+  const int rc = jpeg.decode(0, 0, jpegScaleOption);
   unsigned long decodeTime = millis() - decodeStart;
 
   if (rc != 1) {
-    LOG_ERR("JPG", "Decode failed (rc=%d, lastError=%d)", rc, jpeg->getLastError());
+    LOG_ERR("JPG", "Decode failed (rc=%d, lastError=%d)", rc, jpeg.getLastError());
     if (ctx.caching) ctx.cache.abort();
     return false;
   }
@@ -630,16 +611,34 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
     DirectPixelWriter pw;
     pw.init(renderer);
 
-    HalFile cacheFile;
     const int cacheBytesPerRow = (destWidth + 3) / 4;
+    const size_t packedBytes = static_cast<size_t>(cacheBytesPerRow) * static_cast<size_t>(destHeight);
+    const bool wantCacheFile = !config.cachePath.empty();
+    const bool wantRamOut = config.outPacked2bpp != nullptr && config.outPacked2bppSize >= packedBytes;
+
+    // Buffer the entire .px2 file in PSRAM so SD gets one bulk write instead of
+    // hundreds of per-row writes, and the caller gets the packed pixels directly.
+    HalMemory::PsramBuffer fileBuf;
+    uint8_t* packedDst = nullptr;
+    if (wantCacheFile || wantRamOut) {
+      fileBuf = HalMemory::allocatePsram(4 + packedBytes);
+      if (fileBuf) {
+        const uint16_t hdr[2] = {static_cast<uint16_t>(destWidth), static_cast<uint16_t>(destHeight)};
+        memcpy(fileBuf.get(), hdr, 4);
+        packedDst = fileBuf.get() + 4;
+        memset(packedDst, 0, packedBytes);
+      }
+    }
+
+    HalFile cacheFile;
     std::unique_ptr<uint8_t[]> cacheRow;
-    bool writeCache = false;
-    if (!config.cachePath.empty()) {
+    bool writeRowByRow = false;
+    if (!packedDst && wantCacheFile) {
       cacheRow = makeUniqueNoThrow<uint8_t[]>(cacheBytesPerRow);
       if (cacheRow && Storage.openFileForWrite("JPG", config.cachePath, cacheFile)) {
         const uint16_t hdr[2] = {static_cast<uint16_t>(destWidth), static_cast<uint16_t>(destHeight)};
-        writeCache = (cacheFile.write(reinterpret_cast<const uint8_t*>(hdr), 4) == 4);
-        if (!writeCache) {
+        writeRowByRow = (cacheFile.write(reinterpret_cast<const uint8_t*>(hdr), 4) == 4);
+        if (!writeRowByRow) {
           cacheFile.close();
           Storage.remove(config.cachePath.c_str());
         }
@@ -650,7 +649,8 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
       const int outY = config.y + dstY;
       const bool rowInBounds = (outY >= 0 && outY < ctx.screenHeight);
       if (rowInBounds) pw.beginRow(outY);
-      if (writeCache) memset(cacheRow.get(), 0, cacheBytesPerRow);
+      uint8_t* rowOut = packedDst ? (packedDst + static_cast<size_t>(dstY) * cacheBytesPerRow) : nullptr;
+      if (writeRowByRow) memset(cacheRow.get(), 0, cacheBytesPerRow);
       const uint8_t* srcRow = &ctx.grayBuf[static_cast<size_t>(dstY) * destWidth];
       for (int dstX = 0; dstX < destWidth; ++dstX) {
         const uint8_t gray = srcRow[dstX];
@@ -663,16 +663,37 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
         }
         const int outX = config.x + dstX;
         if (rowInBounds && outX >= 0 && outX < ctx.screenWidth) pw.writePixel(outX, val);
-        if (writeCache) cacheRow[dstX >> 2] |= static_cast<uint8_t>((val & 0x03) << (6 - (dstX & 3) * 2));
+        const uint8_t shifted = static_cast<uint8_t>((val & 0x03) << (6 - (dstX & 3) * 2));
+        if (rowOut) {
+          rowOut[dstX >> 2] |= shifted;
+        } else if (writeRowByRow) {
+          cacheRow[dstX >> 2] |= shifted;
+        }
       }
       ditherer.nextRow();
-      if (writeCache && cacheFile.write(cacheRow.get(), cacheBytesPerRow) != static_cast<size_t>(cacheBytesPerRow)) {
-        writeCache = false;
+      if (writeRowByRow && cacheFile.write(cacheRow.get(), cacheBytesPerRow) != static_cast<size_t>(cacheBytesPerRow)) {
+        writeRowByRow = false;
         cacheFile.close();
         Storage.remove(config.cachePath.c_str());
       }
     }
-    if (writeCache) {
+
+    if (packedDst) {
+      if (wantRamOut) {
+        memcpy(config.outPacked2bpp, packedDst, packedBytes);
+        if (config.outPacked2bppWritten) *config.outPacked2bppWritten = true;
+      }
+      if (wantCacheFile && Storage.openFileForWrite("JPG", config.cachePath, cacheFile)) {
+        const size_t totalBytes = 4 + packedBytes;
+        const bool ok = (cacheFile.write(fileBuf.get(), totalBytes) == totalBytes);
+        cacheFile.close();
+        if (ok) {
+          cacheWritten = true;
+        } else {
+          Storage.remove(config.cachePath.c_str());
+        }
+      }
+    } else if (writeRowByRow) {
       cacheFile.close();
       cacheWritten = true;
     }
@@ -683,6 +704,61 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   LOG_DBG("JPG", "JPEG decoding complete - render time: %lu ms", decodeTime);
 
   return true;
+}
+}  // namespace
+
+bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath, GfxRenderer& renderer,
+                                                     const RenderConfig& config, bool& cacheWritten) {
+  cacheWritten = false;
+  LOG_DBG("JPG", "Decoding JPEG: %s", imagePath.c_str());
+
+  size_t freeHeap = ESP.getFreeHeap();
+  if (freeHeap < MIN_FREE_HEAP_FOR_JPEG) {
+    LOG_ERR("JPG", "Not enough heap for JPEG decoder (%u free, need %u)", freeHeap, MIN_FREE_HEAP_FOR_JPEG);
+    return false;
+  }
+
+  std::unique_ptr<JPEGDEC> jpeg(new (std::nothrow) JPEGDEC());
+  if (!jpeg) {
+    LOG_ERR("JPG", "Failed to allocate JPEG decoder");
+    return false;
+  }
+
+  int rc = jpeg->open(imagePath.c_str(), jpegOpen, jpegClose, jpegRead, jpegSeek, jpegDrawCallback);
+  const ScopedCleanup cleanup{[&jpeg]() { jpeg->close(); }};
+  if (rc != 1) {
+    LOG_ERR("JPG", "Failed to open JPEG (err=%d): %s", jpeg->getLastError(), imagePath.c_str());
+    return false;
+  }
+
+  return decodeOpenedJpeg(*jpeg, imagePath.c_str(), renderer, config, cacheWritten);
+}
+
+bool JpegToFramebufferConverter::decodeBufferToFramebuffer(const uint8_t* data, const size_t size,
+                                                           GfxRenderer& renderer, const RenderConfig& config) {
+  if (!data || size == 0 || size > static_cast<size_t>(INT32_MAX)) return false;
+
+  size_t freeHeap = ESP.getFreeHeap();
+  if (freeHeap < MIN_FREE_HEAP_FOR_JPEG) {
+    LOG_ERR("JPG", "Not enough heap for JPEG decoder (%u free, need %u)", freeHeap, MIN_FREE_HEAP_FOR_JPEG);
+    return false;
+  }
+
+  std::unique_ptr<JPEGDEC> jpeg(new (std::nothrow) JPEGDEC());
+  if (!jpeg) {
+    LOG_ERR("JPG", "Failed to allocate JPEG decoder");
+    return false;
+  }
+
+  int rc = jpeg->openRAM(const_cast<uint8_t*>(data), static_cast<int>(size), jpegDrawCallback);
+  const ScopedCleanup cleanup{[&jpeg]() { jpeg->close(); }};
+  if (rc != 1) {
+    LOG_ERR("JPG", "Failed to open RAM JPEG (err=%d)", jpeg->getLastError());
+    return false;
+  }
+
+  bool cacheWritten = false;
+  return decodeOpenedJpeg(*jpeg, "<ram>", renderer, config, cacheWritten);
 }
 
 bool JpegToFramebufferConverter::supportsFormat(const std::string& extension) {

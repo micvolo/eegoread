@@ -170,9 +170,9 @@ class LibraryListActivity final : public UiTabListActivity {
   freeink::ui::ListNav expandedNav;
 
   // Visible-window row storage, reused across renders (buildRows). Bounded by
-  // the densest page, never by the library. Headings get their own storage:
-  // the surname-first inversion must not overwrite the author slot, whose raw
-  // value the next row's group comparison reads.
+  // the densest page, never by the library. Headings get their own storage so
+  // formatting (e.g. unknown-author fallback) does not overwrite the raw author
+  // slot read by the next row's group comparison.
   std::vector<freeink::ui::ListItem> winItems;
   std::vector<std::string> winTitles;
   std::vector<std::string> winAuthors;

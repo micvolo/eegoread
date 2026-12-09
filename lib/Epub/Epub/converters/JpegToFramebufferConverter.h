@@ -11,6 +11,8 @@ class JpegToFramebufferConverter final : public ImageToFramebufferDecoder {
   static bool getDimensionsStatic(const std::string& imagePath, ImageDimensions& out);
 
   bool decodeToFramebuffer(const std::string& imagePath, GfxRenderer& renderer, const RenderConfig& config) override;
+  bool decodeBufferToFramebuffer(const uint8_t* data, size_t size, GfxRenderer& renderer,
+                                 const RenderConfig& config) override;
   // Reports successful cache writes separately from framebuffer rendering.
   bool decodeToFramebuffer(const std::string& imagePath, GfxRenderer& renderer, const RenderConfig& config,
                            bool& cacheWritten);

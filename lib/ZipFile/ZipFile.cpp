@@ -468,6 +468,72 @@ uint8_t* ZipFile::readFileToMemory(const char* filename, size_t* size, const boo
   return data;
 }
 
+HalMemory::PsramBuffer ZipFile::readFileToPsram(const char* filename, size_t* size, const size_t maxBytes) {
+  const ScopedOpenClose zip{*this};
+  if (!zip) return {};
+
+  FileStatSlim fileStat = {};
+  if (!loadFileStatSlim(filename, &fileStat)) return {};
+
+  const auto deflatedDataSize = fileStat.compressedSize;
+  const auto inflatedDataSize = fileStat.uncompressedSize;
+  if (inflatedDataSize == 0 || inflatedDataSize > maxBytes) return {};
+
+  const long fileOffset = getDataOffset(fileStat);
+  if (fileOffset < 0) return {};
+
+  auto data = HalMemory::allocatePsram(inflatedDataSize);
+  if (!data) return {};
+
+  file.seek(fileOffset);
+
+  if (fileStat.method == ZIP_METHOD_STORED) {
+    const size_t dataRead = file.read(data.get(), inflatedDataSize);
+    if (dataRead != inflatedDataSize) {
+      LOG_ERR("ZIP", "Failed to read stored PSRAM entry");
+      return {};
+    }
+  } else if (fileStat.method == ZIP_METHOD_DEFLATED) {
+    size_t readBufSize = 8192;
+    auto* fileReadBuffer = static_cast<uint8_t*>(malloc(readBufSize));
+    if (!fileReadBuffer) {
+      readBufSize = 1024;
+      fileReadBuffer = static_cast<uint8_t*>(malloc(readBufSize));
+    }
+    if (!fileReadBuffer) {
+      LOG_ERR("ZIP", "Failed to allocate memory for zip file read buffer");
+      return {};
+    }
+
+    ZipInflateCtx ctx;
+    ctx.file = &file;
+    ctx.fileRemaining = deflatedDataSize;
+    ctx.readBuf = fileReadBuffer;
+    ctx.readBufSize = readBufSize;
+
+    InflateStream inflate;
+    if (!inflate.init(false)) {
+      LOG_ERR("ZIP", "Failed to init inflate stream for %s", filename);
+      free(fileReadBuffer);
+      return {};
+    }
+    inflate.setFill(zipFillCallback, &ctx);
+
+    const bool ok = inflate.read(data.get(), inflatedDataSize);
+    free(fileReadBuffer);
+    if (!ok) {
+      LOG_ERR("ZIP", "Failed to inflate file to PSRAM");
+      return {};
+    }
+  } else {
+    LOG_ERR("ZIP", "Unsupported compression method");
+    return {};
+  }
+
+  if (size) *size = inflatedDataSize;
+  return data;
+}
+
 bool ZipFile::readFileToStream(const char* filename, Print& out, const size_t chunkSize, const bool allowEarlyStop) {
   const ScopedOpenClose zip{*this};
   if (!zip) return false;

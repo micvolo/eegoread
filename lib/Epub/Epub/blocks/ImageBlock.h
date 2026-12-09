@@ -1,4 +1,5 @@
 #pragma once
+#include <HalMemory.h>
 #include <HalStorage.h>
 
 #include <memory>
@@ -20,20 +21,18 @@ class ImageBlock final : public Block {
   void renderPlaceholder(GfxRenderer& renderer, int x, int y) const;
   static void clearRenderFailures();
 
-  // A page render draws its image up to ~13 times (BW double-refresh plus every
-  // grayscale band pass), and each draw streams the whole .pxc off SD. The
-  // first draw caches the pixel payload in RAM (chunked, heap-gated, falls back
-  // to streaming when it doesn't fit); the reader calls this when the page
-  // render completes so nothing stays resident between pages.
+  // A page render draws its image across grayscale planes; the first draw
+  // caches the 2-bit pixel payload in RAM (PSRAM first, chunked heap fallback)
+  // so subsequent passes skip SD entirely. Released when the page render ends.
   static void releaseRenderCache();
 
-  // Lazy extraction hook: the section build only header-probes images for their
-  // dimensions; the file at imagePath is extracted out of the book on first
-  // render, via this callback (function pointer + context, not std::function —
-  // this is render-loop code). Registered by the reader activity that owns the
-  // Epub, cleared on its exit.
+  // Lazy extraction hooks: the section build only header-probes images for their
+  // dimensions; on first render the image is extracted directly into PSRAM (fast
+  // path, zero intermediate SD I/O) or to imagePath on SD as fallback.
   using ExtractFn = bool (*)(void* ctx, const char* srcPath, const char* destPath);
   static void setExtractor(void* ctx, ExtractFn fn);
+  using ExtractToPsramFn = HalMemory::PsramBuffer (*)(void* ctx, const char* srcPath, size_t* sizeOut);
+  static void setPsramExtractor(void* ctx, ExtractToPsramFn fn);
 
   BlockType getType() override { return IMAGE_BLOCK; }
   bool isEmpty() override { return false; }
@@ -50,4 +49,6 @@ class ImageBlock final : public Block {
 
   static void* extractCtx;
   static ExtractFn extractFn;
+  static void* psramExtractCtx;
+  static ExtractToPsramFn psramExtractFn;
 };

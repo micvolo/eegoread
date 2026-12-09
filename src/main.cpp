@@ -477,7 +477,7 @@ void setup() {
   }
   wakeMark("sd+state");
   SETTINGS.loadFromFile();
-  SETTINGS.fontPointSize = 18;
+  SETTINGS.fontPointSize = 14;
   SETTINGS.paragraphAlignment = EegoreadSettings::JUSTIFIED;
   SETTINGS.lineSpacing = EegoreadSettings::LINE_SPACING_120;
   // Side keys turn on release; holding one opens the quick panel (rotation, light).

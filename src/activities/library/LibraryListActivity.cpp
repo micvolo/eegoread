@@ -901,11 +901,6 @@ void LibraryListActivity::formatInitialHeading(uint32_t initial, std::string& ou
 
 void LibraryListActivity::formatAuthorHeading(const std::string& author, std::string& out) const {
   out = author.empty() ? std::string(tr(STR_LIBRARY_UNKNOWN_AUTHOR)) : author;
-  if (author.empty()) return;
-  const size_t lastSpace = out.find_last_of(' ');
-  if (lastSpace != std::string::npos && lastSpace + 1 < out.size()) {
-    out = out.substr(lastSpace + 1) + ", " + out.substr(0, lastSpace);
-  }
 }
 
 void LibraryListActivity::buildHeader(UiScreen& screen) {

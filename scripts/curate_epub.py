@@ -13,6 +13,9 @@ name (the device keys its cache by std::hash of the path).
 """
 import argparse, html, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 
+MAX_IMAGE_EDGE = 768
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".gif", ".webp")
+
 
 def device_hash(path: str) -> int:
     """std::hash<std::string> on the ESP32 (libstdc++ 32-bit murmur2)."""
@@ -105,6 +108,38 @@ def baseline_jpeg(data: bytes) -> bytes:
     return out.stdout
 
 
+def optimize_image(data: bytes, filename: str) -> bytes:
+    """Downscale oversized images to the panel's longest edge (768 px) so the
+    device does not waste time decoding multi-megapixel art, and rewrite
+    progressive JPEGs as baseline."""
+    low = filename.lower()
+    if shutil.which("sips") and low.endswith((".jpg", ".jpeg", ".png")):
+        suffix = os.path.splitext(low)[1]
+        fd, tmp = tempfile.mkstemp(suffix=suffix)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            info = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", tmp],
+                                  capture_output=True, text=True)
+            w = re.search(r"pixelWidth:\s*(\d+)", info.stdout)
+            h = re.search(r"pixelHeight:\s*(\d+)", info.stdout)
+            if w and h and max(int(w.group(1)), int(h.group(1))) > MAX_IMAGE_EDGE:
+                cmd = ["sips", "-Z", str(MAX_IMAGE_EDGE)]
+                if low.endswith((".jpg", ".jpeg")):
+                    cmd += ["-s", "formatOptions", "85"]
+                cmd.append(tmp)
+                if subprocess.run(cmd, capture_output=True).returncode == 0:
+                    resized = open(tmp, "rb").read()
+                    if resized:
+                        data = resized
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+    if low.endswith((".jpg", ".jpeg")):
+        data = baseline_jpeg(data)
+    return data
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("epub")
@@ -129,15 +164,24 @@ def main() -> None:
         for item in src.infolist():
             if item.filename == "mimetype" or os.path.basename(item.filename).startswith("."):
                 continue
+            low = item.filename.lower()
             if item.filename == opf_path:
                 data = curate_opf(opf, notes).encode()
-            elif item.filename.endswith(".ncx"):
+                compress = zipfile.ZIP_DEFLATED
+            elif low.endswith(".ncx"):
                 data = curate_ncx(src.read(item), title)
-            elif item.filename.lower().endswith((".jpg", ".jpeg")):
-                data = baseline_jpeg(src.read(item))
+                compress = zipfile.ZIP_DEFLATED
+            elif low.endswith(IMAGE_EXTS):
+                data = optimize_image(src.read(item), item.filename)
+                # Images are already compressed; storing skips inflate on ESP32.
+                compress = zipfile.ZIP_STORED
             else:
                 data = src.read(item)
-            dst.writestr(item.filename, data, zipfile.ZIP_DEFLATED, 9)
+                compress = zipfile.ZIP_DEFLATED
+            if compress == zipfile.ZIP_STORED:
+                dst.writestr(item.filename, data, zipfile.ZIP_STORED)
+            else:
+                dst.writestr(item.filename, data, zipfile.ZIP_DEFLATED, 9)
     src.close()
 
     old_abs = os.path.abspath(a.epub)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <HalMemory.h>
 #include <Print.h>
 
 #include <memory>
@@ -92,6 +93,8 @@ class Epub {
   bool generateThumbBmp(int height) const;
   uint8_t* readItemContentsToBytes(const std::string& itemHref, size_t* size = nullptr,
                                    bool trailingNullByte = false) const;
+  HalMemory::PsramBuffer readItemContentsToPsram(const std::string& itemHref, size_t* size = nullptr,
+                                                 size_t maxBytes = 4 * 1024 * 1024) const;
   bool readItemContentsToStream(const std::string& itemHref, Print& out, size_t chunkSize,
                                 bool allowEarlyStop = false) const;
   // Extract an item to a file on SD. On failure the partial file is removed.

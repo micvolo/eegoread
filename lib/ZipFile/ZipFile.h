@@ -1,4 +1,5 @@
 #pragma once
+#include <HalMemory.h>
 #include <HalStorage.h>
 
 #include <deque>
@@ -74,6 +75,8 @@ class ZipFile {
   // Due to the memory required to run each of these, it is recommended to not preopen the zip file for multiple
   // These functions will open and close the zip as needed
   uint8_t* readFileToMemory(const char* filename, size_t* size = nullptr, bool trailingNullByte = false);
+  HalMemory::PsramBuffer readFileToPsram(const char* filename, size_t* size = nullptr,
+                                         size_t maxBytes = 4 * 1024 * 1024);
   // allowEarlyStop: a short write from `out` is treated as the sink asking to
   // stop (returns true) instead of a write failure — used by header probes
   // that only need the first bytes of an entry.

@@ -23,6 +23,12 @@ struct RenderConfig {
   float sourceCropY = 0.0f;         // Fraction cropped equally from the top and bottom edges
   bool preserveAlpha = false;       // Skip transparent pixels instead of compositing them against white
   std::string cachePath;            // If non-empty, decoder will write pixel cache to this path
+  // Optional caller-provided packed 2-bit output buffer ((maxWidth + 3) / 4 * maxHeight bytes)
+  // so the caller can keep the decoded image in RAM for immediate grayscale passes without
+  // re-reading the written cache file from SD.
+  uint8_t* outPacked2bpp = nullptr;
+  size_t outPacked2bppSize = 0;
+  bool* outPacked2bppWritten = nullptr;
 };
 
 class ImageToFramebufferDecoder {
@@ -30,6 +36,17 @@ class ImageToFramebufferDecoder {
   virtual ~ImageToFramebufferDecoder() = default;
 
   virtual bool decodeToFramebuffer(const std::string& imagePath, GfxRenderer& renderer, const RenderConfig& config) = 0;
+
+  // Optional fast path: decode directly from an in-memory buffer (e.g. PSRAM).
+  // Returns false when unsupported so the caller can fall back to the file path.
+  virtual bool decodeBufferToFramebuffer(const uint8_t* data, size_t size, GfxRenderer& renderer,
+                                         const RenderConfig& config) {
+    (void)data;
+    (void)size;
+    (void)renderer;
+    (void)config;
+    return false;
+  }
 
   virtual bool getDimensions(const std::string& imagePath, ImageDimensions& dims) const = 0;
 

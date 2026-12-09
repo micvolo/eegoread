@@ -495,15 +495,10 @@ uint8_t ChapterHtmlSlimParser::dropCapLines(const CssStyle& style) {
 
 void ChapterHtmlSlimParser::armFirstLetterDropCap(const char* tagName, const std::string& classAttr,
                                                   const char* idAttr) {
-  if (!cssParser || !cssParser->hasFirstLetterRules() || tableDepth > 0 || dropCap.length > 0) return;
-  const auto elementDepth = static_cast<size_t>(depth);
-  const CssStyle firstLetter = cssParser->resolveStyle(tagName, classAttr, idAttr, cssAncestors.data(),
-                                                       elementDepth <= MAX_CSS_ANCESTORS ? elementDepth : 0, true);
-  const uint8_t lines = dropCapLines(firstLetter);
-  if (lines == 0) return;
-  dropCap.firstLetterPending = true;
-  dropCap.lines = lines;
-  dropCap.bold = firstLetter.hasFontWeight() && firstLetter.fontWeight == CssFontWeight::Bold;
+  (void)tagName;
+  (void)classAttr;
+  (void)idAttr;
+  // Standardized EPUB typography: drop book-specific drop caps.
 }
 
 namespace {
@@ -1433,6 +1428,48 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     }
   }
 
+  // Standardize typography across all EPUBs: preserve semantic emphasis, visibility,
+  // direction, page breaks and image dimensions; strip book-specific font sizes,
+  // alignment, indents, margins/padding, borders, fills, drop-caps and small-caps.
+  cssStyle.defined.fontSize = 0;
+  cssStyle.defined.textAlign = 0;
+  cssStyle.defined.textIndent = 0;
+  cssStyle.textIndent = CssLength{};
+  cssStyle.defined.marginTop = 0;
+  cssStyle.marginTop = CssLength{};
+  cssStyle.defined.marginBottom = 0;
+  cssStyle.marginBottom = CssLength{};
+  cssStyle.defined.marginLeft = 0;
+  cssStyle.marginLeft = CssLength{};
+  cssStyle.defined.marginRight = 0;
+  cssStyle.marginRight = CssLength{};
+  cssStyle.defined.paddingTop = 0;
+  cssStyle.paddingTop = CssLength{};
+  cssStyle.defined.paddingBottom = 0;
+  cssStyle.paddingBottom = CssLength{};
+  cssStyle.defined.paddingLeft = 0;
+  cssStyle.paddingLeft = CssLength{};
+  cssStyle.defined.paddingRight = 0;
+  cssStyle.paddingRight = CssLength{};
+  cssStyle.defined.smallCaps = 0;
+  cssStyle.smallCaps = false;
+  cssStyle.defined.borderTop = 0;
+  cssStyle.defined.borderRight = 0;
+  cssStyle.defined.borderBottom = 0;
+  cssStyle.defined.borderLeft = 0;
+  cssStyle.borderTop = CssBorderSide{};
+  cssStyle.borderRight = CssBorderSide{};
+  cssStyle.borderBottom = CssBorderSide{};
+  cssStyle.borderLeft = CssBorderSide{};
+  cssStyle.borderWidthsDefined = 0;
+  cssStyle.borderStylesDefined = 0;
+  cssStyle.defined.shaded = 0;
+  cssStyle.shaded = false;
+  cssStyle.defined.floatLeft = 0;
+  cssStyle.floatLeft = false;
+  cssStyle.defined.initialLetter = 0;
+  cssStyle.initialLetter = 0;
+
   // Resolve explicit inheritance after the cascade, before this element changes the active style.
   switch (cssStyle.fontWeight) {
     case CssFontWeight::Normal:
@@ -2263,8 +2300,8 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     }
     // Handle span and other inline elements for CSS styling.
     const bool inheritedTableTextAlign = self->tableDepth >= 1 && cssStyle.hasTextAlign();
-    // <small>/<big> default to the browser's relative sizes.
-    const float tagScale = strcmp(name, "small") == 0 ? 0.83f : (strcmp(name, "big") == 0 ? 1.2f : 0.0f);
+    // Standardized EPUB typography: ignore <small>/<big> size changes.
+    const float tagScale = 0.0f;
     const bool sized = cssStyle.hasFontSize() || tagScale > 0.0f;
     if (sized || cssStyle.hasFontWeight() || cssStyle.hasFontStyle() || cssStyle.hasTextDecoration() ||
         cssStyle.hasSmallCaps() || cssStyle.defined.whiteSpace || cssStyle.hasDirection() ||
@@ -3022,8 +3059,9 @@ void ChapterHtmlSlimParser::applyBlockFontScale(BlockStyle& blockStyle, const Cs
   if (cssStyle.hasFontSize()) {
     scale = cssStyle.fontSize.unit == CssUnit::Rem ? cssStyle.fontSize.value : parentScale * cssStyle.fontSize.value;
   } else if (tagName[0] == 'h' && tagName[1] >= '1' && tagName[1] <= '6' && tagName[2] == '\0') {
-    // Browser default heading sizes, h1..h6.
-    static constexpr float HEADING_SCALES[] = {2.0f, 1.5f, 1.17f, 1.0f, 0.83f, 0.67f};
+    // Standardized heading sizes: h1/h2 step up one size (18pt for 16pt body),
+    // h3..h6 stay at body size (bold + centered) so headings never shrink below body.
+    static constexpr float HEADING_SCALES[] = {1.125f, 1.125f, 1.0f, 1.0f, 1.0f, 1.0f};
     scale = parentScale * HEADING_SCALES[tagName[1] - '1'];
   }
   blockStyle.fontScale = std::clamp(scale, 0.5f, 3.0f);

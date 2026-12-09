@@ -23,10 +23,17 @@ ImageBlock::ImageBlock(const std::string& imagePath, const std::string& srcPath,
 
 void* ImageBlock::extractCtx = nullptr;
 ImageBlock::ExtractFn ImageBlock::extractFn = nullptr;
+void* ImageBlock::psramExtractCtx = nullptr;
+ImageBlock::ExtractToPsramFn ImageBlock::psramExtractFn = nullptr;
 
 void ImageBlock::setExtractor(void* ctx, ExtractFn fn) {
   extractCtx = ctx;
   extractFn = fn;
+}
+
+void ImageBlock::setPsramExtractor(void* ctx, ExtractToPsramFn fn) {
+  psramExtractCtx = ctx;
+  psramExtractFn = fn;
 }
 
 namespace {
@@ -106,12 +113,14 @@ constexpr size_t PXC_MAX_ALLOC_RESERVE = 8 * 1024;
 // buffer. (screenWidth + 3) / 4 caps at 200 B for an 800px panel.
 constexpr int PXC_MAX_BYTES_PER_ROW = 208;
 
+HalMemory::PsramBuffer pxcPsramBuf;
 std::unique_ptr<uint8_t[]> pxcChunks[PXC_MAX_CHUNKS];
 uint64_t pxcSlotHash = 0;
 uint16_t pxcSlotWidth = 0;
 uint16_t pxcSlotHeight = 0;
 
 void releasePxcSlot() {
+  pxcPsramBuf.reset();
   for (auto& chunk : pxcChunks) chunk.reset();
   pxcSlotHash = 0;
   pxcSlotWidth = 0;
@@ -119,6 +128,9 @@ void releasePxcSlot() {
 }
 
 const uint8_t* pxcRowPtr(size_t rowStart, int bytesPerRow, uint8_t* tempRow) {
+  if (pxcPsramBuf) {
+    return pxcPsramBuf.get() + rowStart;
+  }
   const size_t chunk = rowStart >> PXC_CHUNK_SHIFT;
   const size_t offset = rowStart & (PXC_CHUNK_SIZE - 1);
   if (offset + bytesPerRow <= PXC_CHUNK_SIZE) {
@@ -137,7 +149,23 @@ bool loadPxcSlot(uint64_t cacheHash, HalFile& cacheFile, uint16_t cachedWidth, u
   if (bytesPerRow > PXC_MAX_BYTES_PER_ROW) {
     return false;
   }
-  size_t remaining = (size_t)bytesPerRow * cachedHeight;
+  const size_t totalBytes = (size_t)bytesPerRow * cachedHeight;
+  if (totalBytes == 0) return false;
+
+  // Prefer one contiguous PSRAM buffer (single bulk read, zero internal heap pressure).
+  pxcPsramBuf = HalMemory::allocatePsram(totalBytes);
+  if (pxcPsramBuf) {
+    if (cacheFile.read(pxcPsramBuf.get(), totalBytes) == static_cast<int>(totalBytes)) {
+      pxcSlotHash = cacheHash;
+      pxcSlotWidth = cachedWidth;
+      pxcSlotHeight = cachedHeight;
+      return true;
+    }
+    releasePxcSlot();
+    return false;
+  }
+
+  size_t remaining = totalBytes;
   const size_t chunkCount = (remaining + PXC_CHUNK_SIZE - 1) >> PXC_CHUNK_SHIFT;
   if (chunkCount == 0 || chunkCount > PXC_MAX_CHUNKS) {
     return false;
@@ -352,35 +380,13 @@ void ImageBlock::render(GfxRenderer& renderer, const int x, const int y) {
     return;  // Successfully rendered from cache
   }
 
-  // The build only header-probed the image for dimensions; pull the actual
-  // file out of the book now, on first visit to the page.
-  if (!srcPath.empty() && extractFn && !Storage.exists(imagePath.c_str())) {
-    LOG_DBG("IMG", "Lazy-extracting %s -> %s", srcPath.c_str(), imagePath.c_str());
-    if (!extractFn(extractCtx, srcPath.c_str(), imagePath.c_str())) {
-      LOG_ERR("IMG", "Lazy extraction failed: %s", srcPath.c_str());
-    }
-  }
-
-  // No cache - need to decode the image
-  // Check if image file exists
-  HalFile file;
-  if (!Storage.openFileForRead("IMG", imagePath, file)) {
-    LOG_ERR("IMG", "Image file not found: %s", imagePath.c_str());
+  ImageToFramebufferDecoder* decoder = ImageDecoderFactory::getDecoder(imagePath);
+  if (!decoder) {
+    LOG_ERR("IMG", "No decoder found for image: %s", imagePath.c_str());
     rememberImageFailure(imagePath);
     renderPlaceholder(renderer, x, y);
     return;
   }
-  size_t fileSize = file.size();
-  file.close();
-
-  if (fileSize == 0) {
-    LOG_ERR("IMG", "Image file is empty: %s", imagePath.c_str());
-    rememberImageFailure(imagePath);
-    renderPlaceholder(renderer, x, y);
-    return;
-  }
-
-  LOG_DBG("IMG", "Decoding and caching: %s", imagePath.c_str());
 
   RenderConfig config;
   config.x = x;
@@ -393,22 +399,75 @@ void ImageBlock::render(GfxRenderer& renderer, const int x, const int y) {
   config.useExactDimensions = true;  // Use pre-calculated dimensions to avoid rounding mismatches
   config.cachePath = cachePath;      // Enable caching during decode
 
-  ImageToFramebufferDecoder* decoder = ImageDecoderFactory::getDecoder(imagePath);
-  if (!decoder) {
-    LOG_ERR("IMG", "No decoder found for image: %s", imagePath.c_str());
-    rememberImageFailure(imagePath);
-    renderPlaceholder(renderer, x, y);
-    return;
+  // Claim a PSRAM slot up front so the decoder populates RAM directly and the
+  // immediately following grayscale pass skips reading .px2 back off SD.
+  const int bytesPerRow = (width + 3) / 4;
+  const size_t packedBytes = static_cast<size_t>(bytesPerRow) * static_cast<size_t>(height);
+  HalMemory::PsramBuffer ramSlot;
+  bool packedWritten = false;
+  if (pxcSlotHash == 0 && bytesPerRow <= PXC_MAX_BYTES_PER_ROW && packedBytes > 0) {
+    ramSlot = HalMemory::allocatePsram(packedBytes);
+    if (ramSlot) {
+      config.outPacked2bpp = ramSlot.get();
+      config.outPacked2bppSize = packedBytes;
+      config.outPacked2bppWritten = &packedWritten;
+    }
   }
 
-  LOG_DBG("IMG", "Using %s decoder", decoder->getFormatName());
+  // Fast path: extract directly from EPUB ZIP into PSRAM and decode in memory
+  // (zero intermediate SD file write/read).
+  bool success = false;
+  if (!srcPath.empty() && psramExtractFn && !Storage.exists(imagePath.c_str())) {
+    size_t rawSize = 0;
+    auto rawBuf = psramExtractFn(psramExtractCtx, srcPath.c_str(), &rawSize);
+    if (rawBuf && rawSize > 0) {
+      LOG_DBG("IMG", "Decoding %s from PSRAM (%zu bytes)", srcPath.c_str(), rawSize);
+      success = decoder->decodeBufferToFramebuffer(rawBuf.get(), rawSize, renderer, config);
+    }
+  }
 
-  bool success = decoder->decodeToFramebuffer(imagePath, renderer, config);
+  if (!success) {
+    // Fallback: extract to SD and decode from file (non-PSRAM, GIF, or oversized entry).
+    if (!srcPath.empty() && extractFn && !Storage.exists(imagePath.c_str())) {
+      LOG_DBG("IMG", "Lazy-extracting %s -> %s", srcPath.c_str(), imagePath.c_str());
+      if (!extractFn(extractCtx, srcPath.c_str(), imagePath.c_str())) {
+        LOG_ERR("IMG", "Lazy extraction failed: %s", srcPath.c_str());
+      }
+    }
+
+    HalFile file;
+    if (!Storage.openFileForRead("IMG", imagePath, file)) {
+      LOG_ERR("IMG", "Image file not found: %s", imagePath.c_str());
+      rememberImageFailure(imagePath);
+      renderPlaceholder(renderer, x, y);
+      return;
+    }
+    const size_t fileSize = file.size();
+    file.close();
+
+    if (fileSize == 0) {
+      LOG_ERR("IMG", "Image file is empty: %s", imagePath.c_str());
+      rememberImageFailure(imagePath);
+      renderPlaceholder(renderer, x, y);
+      return;
+    }
+
+    LOG_DBG("IMG", "Using %s decoder (file): %s", decoder->getFormatName(), imagePath.c_str());
+    success = decoder->decodeToFramebuffer(imagePath, renderer, config);
+  }
+
   if (!success) {
     LOG_ERR("IMG", "Failed to decode image: %s", imagePath.c_str());
     rememberImageFailure(imagePath);
     renderPlaceholder(renderer, x, y);
     return;
+  }
+
+  if (packedWritten && ramSlot && pxcSlotHash == 0) {
+    pxcPsramBuf = std::move(ramSlot);
+    pxcSlotHash = imagePathHash(cachePath);
+    pxcSlotWidth = static_cast<uint16_t>(width);
+    pxcSlotHeight = static_cast<uint16_t>(height);
   }
 
   renderer.preserveImagePolarity(x, y, width, height);

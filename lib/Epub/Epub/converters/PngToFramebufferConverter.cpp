@@ -2,6 +2,7 @@
 
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
+#include <HalMemory.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -41,6 +42,8 @@ struct PngContext {
   int lastDstY{-1};  // Track last rendered destination Y to avoid duplicates
   PixelCache cache;
   bool caching{false};
+  uint8_t* packedBuf{nullptr};
+  int packedBytesPerRow{0};
 
   uint8_t* grayLineBuffer{nullptr};
   uint8_t* alphaLineBuffer{nullptr};
@@ -277,6 +280,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
       }
     }
 
+    uint8_t* packedRow = ctx->packedBuf ? (ctx->packedBuf + static_cast<size_t>(dstY) * ctx->packedBytesPerRow) : nullptr;
     int srcX = ctx->cropLeft;
     int error = 0;
 
@@ -294,7 +298,13 @@ int pngDrawCallback(PNGDRAW* pDraw) {
             ditheredGray = gray >> 6;
           }
           pw.writePixel(outX, ditheredGray, ctx->alphaLineBuffer != nullptr);
-          if (caching) cw.writePixel(outX, ditheredGray);
+          if (packedRow) {
+            const int byteIdx = dstX >> 2;
+            const int shift = 6 - (dstX & 3) * 2;
+            packedRow[byteIdx] = static_cast<uint8_t>((packedRow[byteIdx] & ~(0x03u << shift)) | ((ditheredGray & 0x03u) << shift));
+          } else if (caching) {
+            cw.writePixel(outX, ditheredGray);
+          }
         }
       }
 
@@ -337,42 +347,21 @@ bool PngToFramebufferConverter::getDimensionsStatic(const std::string& imagePath
   return validateAndStoreDimensions(png->getWidth(), png->getHeight(), out, "PNG");
 }
 
-bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath, GfxRenderer& renderer,
-                                                    const RenderConfig& config) {
-  LOG_DBG("PNG", "Decoding PNG: %s", imagePath.c_str());
-
-  size_t freeHeap = ESP.getFreeHeap();
-  if (freeHeap < MIN_FREE_HEAP_FOR_PNG) {
-    LOG_ERR("PNG", "Not enough heap for PNG decoder (%u free, need %u)", freeHeap, MIN_FREE_HEAP_FOR_PNG);
-    return false;
-  }
-
-  // Heap-allocate PNG decoder (~42 KB) - freed at end of function
-  std::unique_ptr<PNG> png(new (std::nothrow) PNG());
-  if (!png) {
-    LOG_ERR("PNG", "Failed to allocate PNG decoder");
-    return false;
-  }
-
+namespace {
+bool decodeOpenedPng(PNG& png, const std::string& label, GfxRenderer& renderer, const RenderConfig& config) {
   PngContext ctx;
-  ctx.decoder = png.get();
+  ctx.decoder = &png;
   ctx.renderer = &renderer;
   ctx.config = &config;
   ctx.screenWidth = renderer.getScreenWidth();
   ctx.screenHeight = renderer.getScreenHeight();
 
-  int rc = png->open(imagePath.c_str(), pngOpenWithHandle, pngCloseWithHandle, pngReadWithHandle, pngSeekWithHandle,
-                     pngDrawCallback);
-  const ScopedCleanup cleanup{[&png]() { png->close(); }};
-  if (rc != PNG_SUCCESS) {
-    LOG_ERR("PNG", "Failed to open PNG: %d", rc);
+  ImageDimensions sourceDimensions;
+  if (!ImageToFramebufferDecoder::validateAndStoreDimensions(png.getWidth(), png.getHeight(), sourceDimensions,
+                                                             "PNG")) {
     return false;
   }
 
-  ImageDimensions sourceDimensions;
-  if (!validateAndStoreDimensions(png->getWidth(), png->getHeight(), sourceDimensions, "PNG")) return false;
-
-  // Calculate output dimensions
   ctx.srcWidth = sourceDimensions.width;
   ctx.srcHeight = sourceDimensions.height;
   ctx.cropLeft = static_cast<int>(ctx.srcWidth * std::clamp(config.sourceCropX, 0.0f, 0.99f) / 2.0f);
@@ -385,24 +374,22 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   }
 
   if (config.useExactDimensions && config.maxWidth > 0 && config.maxHeight > 0) {
-    // Use exact dimensions as specified (avoids rounding mismatches with pre-calculated sizes)
     ctx.dstWidth = config.maxWidth;
     ctx.dstHeight = config.maxHeight;
     ctx.scale = (float)ctx.dstWidth / ctx.visibleWidth;
   } else {
-    // Calculate scale factor to fit within maxWidth/maxHeight
     float scaleX = (float)config.maxWidth / ctx.visibleWidth;
     float scaleY = (float)config.maxHeight / ctx.visibleHeight;
     ctx.scale = (scaleX < scaleY) ? scaleX : scaleY;
-    if (ctx.scale > 1.0f) ctx.scale = 1.0f;  // Don't upscale
+    if (ctx.scale > 1.0f) ctx.scale = 1.0f;
 
     ctx.dstWidth = (int)(ctx.visibleWidth * ctx.scale);
     ctx.dstHeight = (int)(ctx.visibleHeight * ctx.scale);
   }
-  ctx.lastDstY = -1;  // Reset row tracking
+  ctx.lastDstY = -1;
 
-  const int pixelType = png->getPixelType();
-  const int bitsPerSample = png->getBpp();
+  const int pixelType = png.getPixelType();
+  const int bitsPerSample = png.getBpp();
   LOG_DBG("PNG", "PNG %dx%d (visible %dx%d) -> %dx%d (scale %.2f), type: %d, bpp: %d", ctx.srcWidth, ctx.srcHeight,
           ctx.visibleWidth, ctx.visibleHeight, ctx.dstWidth, ctx.dstHeight, ctx.scale, pixelType, bitsPerSample);
 
@@ -417,14 +404,10 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   }
 
   if (!isSupportedBitDepth(pixelType, bitsPerSample)) {
-    warnUnsupportedFeature(
-        "bit depth (" + std::to_string(bitsPerSample) + "bpp) for pixel type " + std::to_string(pixelType), imagePath);
+    LOG_ERR("PNG", "Unsupported bit depth (%dbpp) for pixel type %d in %s", bitsPerSample, pixelType, label.c_str());
     return false;
   }
 
-  // The converter expands each source row to 8-bit grayscale before dithering,
-  // so this scratch buffer is sized by source pixels even when PNGdec reads a
-  // packed 1/2/4-bit row internally.
   constexpr size_t MAX_GRAY_LINE_BUFFER_BYTES = PNG_MAX_BUFFERED_PIXELS / 2;
   const size_t grayBufSize = static_cast<size_t>(ctx.srcWidth);
   if (grayBufSize > MAX_GRAY_LINE_BUFFER_BYTES) {
@@ -433,9 +416,6 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
     return false;
   }
 
-  // tRNS chunks are parsed during decode(), so hasAlpha() is not reliable yet
-  // for color-key and indexed transparency. Reserve the alpha line whenever
-  // the caller requests preservation; opaque pixels simply store alpha 255.
   const bool retainAlpha = config.preserveAlpha;
   const size_t lineBufferBytes = grayBufSize * (retainAlpha ? 2u : 1u);
   auto lineBuffers = makeUniqueNoThrow<uint8_t[]>(lineBufferBytes);
@@ -446,13 +426,26 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   ctx.grayLineBuffer = lineBuffers.get();
   ctx.alphaLineBuffer = retainAlpha ? ctx.grayLineBuffer + grayBufSize : nullptr;
 
-  // Stream the pixel cache to disk. PNGdec delivers source scanlines top to
-  // bottom and we emit at most one (downscaled) output row per callback, so the
-  // band only needs a single row. Streaming keeps the working set tiny, so
-  // unlike the old full-image buffer it neither competes with the ~44KB decoder
-  // nor forces larger images to skip caching - which previously meant a full
-  // re-decode on every one of an image page's ~14 render passes.
-  ctx.caching = !config.preserveAlpha && !config.cachePath.empty();
+  const int cacheBytesPerRow = (ctx.dstWidth + 3) / 4;
+  const size_t packedBytes = static_cast<size_t>(cacheBytesPerRow) * static_cast<size_t>(ctx.dstHeight);
+  const bool wantCacheFile = !config.preserveAlpha && !config.cachePath.empty();
+  const bool wantRamOut = !config.preserveAlpha && config.outPacked2bpp != nullptr && config.outPacked2bppSize >= packedBytes;
+
+  // Prefer one contiguous PSRAM buffer for the 2-bit cache so SD gets a single
+  // bulk write and the caller gets the decoded image in RAM immediately.
+  HalMemory::PsramBuffer fileBuf;
+  if (wantCacheFile || wantRamOut) {
+    fileBuf = HalMemory::allocatePsram(4 + packedBytes);
+    if (fileBuf) {
+      const uint16_t hdr[2] = {static_cast<uint16_t>(ctx.dstWidth), static_cast<uint16_t>(ctx.dstHeight)};
+      memcpy(fileBuf.get(), hdr, 4);
+      ctx.packedBuf = fileBuf.get() + 4;
+      ctx.packedBytesPerRow = cacheBytesPerRow;
+      memset(ctx.packedBuf, 0xFF, packedBytes);
+    }
+  }
+
+  ctx.caching = !ctx.packedBuf && wantCacheFile;
   if (ctx.caching) {
     if (!ctx.cache.begin(config.cachePath, ctx.dstWidth, ctx.dstHeight, config.x, config.y, 1)) {
       LOG_ERR("PNG", "Failed to start cache stream, continuing without caching");
@@ -462,7 +455,7 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
 
   unsigned long decodeStart = millis();
   ctx.lastYieldMs = decodeStart;
-  rc = png->decode(&ctx, 0);
+  const int rc = png.decode(&ctx, 0);
   unsigned long decodeTime = millis() - decodeStart;
 
   ctx.grayLineBuffer = nullptr;
@@ -476,12 +469,79 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
 
   LOG_DBG("PNG", "PNG decoding complete - render time: %lu ms", decodeTime);
 
-  // Finalize the streamed cache (caching may have been cleared on a flush error).
-  if (ctx.caching) {
+  if (ctx.packedBuf) {
+    if (wantRamOut) {
+      memcpy(config.outPacked2bpp, ctx.packedBuf, packedBytes);
+      if (config.outPacked2bppWritten) *config.outPacked2bppWritten = true;
+    }
+    if (wantCacheFile) {
+      HalFile cacheFile;
+      if (Storage.openFileForWrite("PNG", config.cachePath, cacheFile)) {
+        const size_t totalBytes = 4 + packedBytes;
+        const bool ok = (cacheFile.write(fileBuf.get(), totalBytes) == totalBytes);
+        cacheFile.close();
+        if (!ok) Storage.remove(config.cachePath.c_str());
+      }
+    }
+  } else if (ctx.caching) {
     ctx.cache.finalize();
   }
 
   return true;
+}
+}  // namespace
+
+bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath, GfxRenderer& renderer,
+                                                    const RenderConfig& config) {
+  LOG_DBG("PNG", "Decoding PNG: %s", imagePath.c_str());
+
+  size_t freeHeap = ESP.getFreeHeap();
+  if (freeHeap < MIN_FREE_HEAP_FOR_PNG) {
+    LOG_ERR("PNG", "Not enough heap for PNG decoder (%u free, need %u)", freeHeap, MIN_FREE_HEAP_FOR_PNG);
+    return false;
+  }
+
+  std::unique_ptr<PNG> png(new (std::nothrow) PNG());
+  if (!png) {
+    LOG_ERR("PNG", "Failed to allocate PNG decoder");
+    return false;
+  }
+
+  int rc = png->open(imagePath.c_str(), pngOpenWithHandle, pngCloseWithHandle, pngReadWithHandle, pngSeekWithHandle,
+                     pngDrawCallback);
+  const ScopedCleanup cleanup{[&png]() { png->close(); }};
+  if (rc != PNG_SUCCESS) {
+    LOG_ERR("PNG", "Failed to open PNG: %d", rc);
+    return false;
+  }
+
+  return decodeOpenedPng(*png, imagePath, renderer, config);
+}
+
+bool PngToFramebufferConverter::decodeBufferToFramebuffer(const uint8_t* data, const size_t size,
+                                                          GfxRenderer& renderer, const RenderConfig& config) {
+  if (!data || size == 0 || size > static_cast<size_t>(INT32_MAX)) return false;
+
+  size_t freeHeap = ESP.getFreeHeap();
+  if (freeHeap < MIN_FREE_HEAP_FOR_PNG) {
+    LOG_ERR("PNG", "Not enough heap for PNG decoder (%u free, need %u)", freeHeap, MIN_FREE_HEAP_FOR_PNG);
+    return false;
+  }
+
+  std::unique_ptr<PNG> png(new (std::nothrow) PNG());
+  if (!png) {
+    LOG_ERR("PNG", "Failed to allocate PNG decoder");
+    return false;
+  }
+
+  int rc = png->openRAM(const_cast<uint8_t*>(data), static_cast<int>(size), pngDrawCallback);
+  const ScopedCleanup cleanup{[&png]() { png->close(); }};
+  if (rc != PNG_SUCCESS) {
+    LOG_ERR("PNG", "Failed to open RAM PNG: %d", rc);
+    return false;
+  }
+
+  return decodeOpenedPng(*png, "<ram>", renderer, config);
 }
 
 bool PngToFramebufferConverter::supportsFormat(const std::string& extension) {

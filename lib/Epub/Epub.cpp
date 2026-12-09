@@ -1001,6 +1001,17 @@ uint8_t* Epub::readItemContentsToBytes(const std::string& itemHref, size_t* size
   return content;
 }
 
+HalMemory::PsramBuffer Epub::readItemContentsToPsram(const std::string& itemHref, size_t* size,
+                                                     const size_t maxBytes) const {
+  if (itemHref.empty()) {
+    LOG_DBG("EBP", "Failed to read item, empty href");
+    return {};
+  }
+
+  const std::string path = FsHelpers::normalisePath(itemHref);
+  return ZipFile(filepath).readFileToPsram(path.c_str(), size, maxBytes);
+}
+
 bool Epub::readItemContentsToStream(const std::string& itemHref, Print& out, const size_t chunkSize,
                                     const bool allowEarlyStop) const {
   if (itemHref.empty()) {
