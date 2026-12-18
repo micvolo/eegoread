@@ -6,7 +6,7 @@ import sys
 class Keychain:
     def __init__(self, service="eegoread.books", account="session"):
         if sys.platform != "darwin":
-            raise RuntimeError("Il login richiede il Portachiavi di macOS.")
+            raise RuntimeError("Login requires macOS Keychain.")
         self.service, self.account = service.encode(), account.encode()
         self.sec = C.CDLL("/System/Library/Frameworks/Security.framework/Security")
         self.cf = C.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
@@ -22,7 +22,7 @@ class Keychain:
     @staticmethod
     def check(status):
         if status:
-            raise RuntimeError(f"Portachiavi macOS: errore {status}. Sbloccalo o autorizza Python e riprova.")
+            raise RuntimeError(f"macOS Keychain error {status}. Unlock it or allow Python access and try again.")
 
     def find(self, read=False):
         size, data, item = C.c_uint32(), C.c_void_p(), C.c_void_p()

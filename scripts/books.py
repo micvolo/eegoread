@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Mac-only book preparation CLI. Authentication and downloads stay outside firmware.
-
-Unofficial eapi endpoints verified against an eapi-compatible book catalog:
-https://catalog.example.com
-No upstream account-management or registration code is included.
-"""
+"""Mac-only book preparation CLI. Authentication and downloads stay outside firmware."""
 import argparse
 import getpass
 import hashlib
@@ -26,7 +21,7 @@ from mac_keychain import Keychain
 ROOT = Path(__file__).resolve().parent.parent
 LANGUAGES = {"it": "italian", "en": "english"}
 MAX_BYTES = 128 * 1024 * 1024
-DEFAULT_ORIGIN = "https://catalog.example.com"
+ORIGIN_ENV = "EEGOREAD_BOOKS_URL"
 SD_ROOT = Path("/Volumes/EEGOREAD")
 
 
@@ -34,7 +29,7 @@ def https_url(value, origin_only=False):
     u = urlsplit(value.strip())
     if (u.scheme != "https" or not u.hostname or u.username or u.password or
             u.fragment or (origin_only and (u.path not in ("", "/") or u.query))):
-        raise ValueError("Indica un URL HTTPS completo; per il login usa solo https://dominio.")
+        raise ValueError("Provide a full HTTPS URL; for login use only https://domain.")
     return f"https://{u.netloc}" if origin_only else value.strip()
 
 
@@ -54,42 +49,45 @@ class Client:
             r = self.http.request("POST" if data is not None else "GET", self.origin + path,
                                   data=data, timeout=(10, 30), allow_redirects=False)
         except requests.RequestException:
-            raise RuntimeError("Connessione HTTPS non riuscita. Controlla il sito e la rete.") from None
+            raise RuntimeError("HTTPS request failed. Check the site and your network.") from None
         if r.status_code != 200:
-            raise RuntimeError(f"API HTTP {r.status_code}: accesso non riuscito; nessun redirect seguito.")
+            raise RuntimeError(f"API HTTP {r.status_code}: request failed; redirects are not followed.")
         try:
             result = r.json()
         except ValueError:
-            raise RuntimeError("Il sito non ha restituito JSON: API o protezione anti-bot non compatibile.") from None
+            raise RuntimeError("The server did not return JSON: incompatible API or anti-bot challenge.") from None
         if not isinstance(result, dict) or not result.get("success"):
-            raise RuntimeError("Richiesta rifiutata dall’API. Verifica login, sessione e limiti dell’account.")
+            raise RuntimeError("API rejected the request. Check your login, session and account limits.")
         return result
 
 
 def session():
     raw = Keychain().get()
     if not raw:
-        raise RuntimeError("Prima esegui: ./eegoread books login")
+        raise RuntimeError("Run ./eegoread books login first.")
     token = json.loads(raw)
     return Client(token["origin"], token["user"], token["key"])
 
 
 def login(args):
     if not sys.stdin.isatty():
-        raise RuntimeError("Esegui il login nel tuo Terminale interattivo; non passare credenziali come argomenti.")
-    origin = https_url(args.url or DEFAULT_ORIGIN, origin_only=True)
-    print(f"Login su {origin} (cambia indirizzo con --url https://dominio).")
-    email = input("Email dell’account: ").strip()
-    password = getpass.getpass("Password (nascosta): ")
+        raise RuntimeError("Run login in an interactive terminal; do not pass credentials as arguments.")
+    raw_origin = args.url or os.environ.get(ORIGIN_ENV, "")
+    if not raw_origin:
+        raise ValueError(f"Pass the catalog origin with --url https://domain or {ORIGIN_ENV}.")
+    origin = https_url(raw_origin, origin_only=True)
+    print(f"Logging in to {origin}.")
+    email = input("Account email: ").strip()
+    password = getpass.getpass("Password (hidden): ")
     if not email or not password:
-        raise ValueError("Email e password sono obbligatorie.")
+        raise ValueError("Email and password are required.")
     result = Client(origin).api("/eapi/user/login", {"email": email, "password": password})
     password = None
     user = result.get("user", {})
     if not user.get("id") or not user.get("remix_userkey"):
-        raise RuntimeError("Il login non ha restituito un token di sessione utilizzabile.")
+        raise RuntimeError("Login did not return a usable session token.")
     Keychain().put(json.dumps({"origin": origin, "user": str(user["id"]), "key": user["remix_userkey"]}))
-    print("Login verificato. Token salvato nel Portachiavi come eegoread.books; password non salvata.")
+    print("Login verified. Session token saved to Keychain under eegoread.books; password not stored.")
 
 
 def search(args):
@@ -110,23 +108,23 @@ def search(args):
         for b in found:
             print(f"{b['id']} {b['hash']}  {b['language']}  {b['title']} — {b['author']} ({b['year']})  {b['filesizeString']}")
         if not found:
-            print("Nessun EPUB trovato nelle lingue selezionate.")
+            print("No EPUB found in the selected languages.")
 
 
 def epub_metadata(path):
     with zipfile.ZipFile(path) as z:
         if sum(i.file_size for i in z.infolist()) > 256 * 1024 * 1024:
-            raise ValueError("Contenuto EPUB decompresso oltre il limite di 256 MB.")
+            raise ValueError("Uncompressed EPUB content exceeds the 256 MB limit.")
         if z.read("mimetype").strip() != b"application/epub+zip":
-            raise ValueError("Il file scaricato non è un EPUB.")
+            raise ValueError("Downloaded file is not an EPUB.")
         container = ET.fromstring(z.read("META-INF/container.xml"))
         opf = container.find(".//{*}rootfile").attrib["full-path"]
         root = ET.fromstring(z.read(opf))
         title, author, language = (root.findtext(".//{*}" + k, "").strip() for k in ("title", "creator", "language"))
         if not title or not author or not language:
-            raise ValueError("EPUB privo di titolo, autore o lingua.")
+            raise ValueError("EPUB is missing title, author or language.")
         if z.testzip() is not None:
-            raise ValueError("EPUB corrotto.")
+            raise ValueError("Corrupted EPUB.")
         return title, author, language
 
 
@@ -139,7 +137,7 @@ def fetch_file(url, destination):
             with http.get(https_url(url), stream=True, timeout=(10, 60), allow_redirects=False) as r:
                 if r.status_code in (301, 302, 303, 307, 308):
                     if not r.headers.get("Location"):
-                        raise RuntimeError("Redirect di download senza destinazione.")
+                        raise RuntimeError("Download redirect without a Location header.")
                     url = https_url(urljoin(url, r.headers["Location"]))
                     continue
                 if r.status_code != 200:
@@ -148,19 +146,19 @@ def fetch_file(url, destination):
                 for chunk in r.iter_content(65536):
                     total += len(chunk)
                     if total > MAX_BYTES:
-                        raise ValueError("Download oltre il limite di 128 MB.")
+                        raise ValueError("Download exceeds the 128 MB limit.")
                     destination.write(chunk)
                 return
-    raise RuntimeError("Troppi redirect durante il download.")
+    raise RuntimeError("Too many redirects during download.")
 
 
 def download(args):
     # IDs and hashes become path components, never arbitrary URLs or filesystem paths.
     if not args.id.isdecimal() or not args.hash.isalnum():
-        raise ValueError("ID o hash del libro non valido.")
+        raise ValueError("Invalid book ID or hash.")
     data = session().api(f"/eapi/book/{args.id}/{args.hash}/file")["file"]
     if str(data.get("extension", "")).lower() != "epub":
-        raise ValueError("L’edizione scelta non è EPUB.")
+        raise ValueError("Selected edition is not an EPUB.")
     url = https_url(data["downloadLink"])
     out = ROOT / ".cache/books" / f"{args.id}-{args.hash}.epub"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -172,7 +170,7 @@ def download(args):
         os.replace(pending, out)
     finally:
         Path(pending).unlink(missing_ok=True)
-    print(f"{title} — {author} [{language}]\n{out}\nDa curare con note verificate prima di installarlo.")
+    print(f"{title} — {author} [{language}]\n{out}\nCurate with verified notes before installing.")
 
 
 def install(args):
@@ -180,13 +178,13 @@ def install(args):
     epub_metadata(src)
     notes = json.loads(notes_path.read_text())
     if not isinstance(notes, dict) or not notes.get("about") or not notes.get("author-bio"):
-        raise ValueError("Servono note verificate con almeno about e author-bio, nella lingua del libro.")
+        raise ValueError("Verified notes require at least about and author-bio, in the book's language.")
     if len(notes.get("about", "")) > 400 or len(notes.get("author-bio", "")) > 300:
-        raise ValueError("Note troppo lunghe: about ≤400, author-bio ≤300 caratteri.")
+        raise ValueError("Notes too long: about <= 400, author-bio <= 300 characters.")
     recommendations = notes.get("recommended", [])
     if not isinstance(recommendations, list) or len(recommendations) != 3 or any(
             not isinstance(r, str) or len(r.split("|")) != 3 or not all(r.split("|")) for r in recommendations):
-        raise ValueError("Servono esattamente tre consigli: Titolo|Autore|Motivo.")
+        raise ValueError("Exactly three recommendations are required: Title|Author|Why.")
     with tempfile.TemporaryDirectory(prefix="eegoread-curate-") as work:
         working = Path(work) / "incoming.epub"
         shutil.copyfile(src, working)
@@ -194,34 +192,35 @@ def install(args):
         curated, = Path(work).glob("*.epub")
         epub_metadata(curated)
         master = ROOT / "books" / curated.name
+        master.parent.mkdir(parents=True, exist_ok=True)
         if master.exists() and master.read_bytes() != curated.read_bytes():
-            raise ValueError("Esiste già una copia master diversa: controllala prima di sostituirla.")
+            raise ValueError("A different local master copy already exists; inspect it before replacing.")
         shutil.copyfile(curated, master)
     subprocess.run([str(ROOT / "eegoread"), "sd"], check=True)
     target = SD_ROOT / "BOOKS" / master.name
     subprocess.run(["cp", "-X", str(master), str(target)], check=True)
     if hashlib.sha256(master.read_bytes()).digest() != hashlib.sha256(target.read_bytes()).digest():
-        raise RuntimeError("La copia sulla SD non coincide con il master. Scheda lasciata montata.")
+        raise RuntimeError("SD copy does not match local master. Card left mounted.")
     subprocess.run([str(ROOT / "eegoread"), "sd", "eject"], check=True)
-    print(f"Installato e verificato: {master.name}")
+    print(f"Installed and verified: {master.name}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Libri sul Mac: italiano e inglese, solo EPUB. Credenziali nel Portachiavi.")
+    parser = argparse.ArgumentParser(description="Mac book helper: Italian and English EPUBs. Credentials stay in Keychain.")
     sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("login", help="Login locale interattivo; salva il token, non la password")
-    p.add_argument("--url", help=f"Origine HTTPS verificata nel browser (predefinito: {DEFAULT_ORIGIN})")
-    sub.add_parser("status", help="Verifica la sessione salvata senza mostrare dati personali")
-    sub.add_parser("logout", help="Elimina il token locale dal Portachiavi")
-    p = sub.add_parser("search", help="Cerca prima in italiano, poi in inglese")
+    p = sub.add_parser("login", help="Interactive local login; saves session token, not password")
+    p.add_argument("--url", help=f"Catalog HTTPS origin (or {ORIGIN_ENV} env var)")
+    sub.add_parser("status", help="Check saved session without printing personal data")
+    sub.add_parser("logout", help="Delete local token from Keychain")
+    p = sub.add_parser("search", help="Search Italian, then English EPUBs")
     p.add_argument("query")
     p.add_argument("--language", action="append", choices=LANGUAGES)
     p.add_argument("--limit", type=int, choices=range(1, 21), default=5, metavar="1..20")
     p.add_argument("--json", action="store_true")
-    p = sub.add_parser("download", help="Scarica l’edizione scelta nella cache locale")
+    p = sub.add_parser("download", help="Download selected edition to local cache")
     p.add_argument("id")
     p.add_argument("hash")
-    p = sub.add_parser("install", help="Cura un EPUB con note verificate, salva il master e copia sulla SD")
+    p = sub.add_parser("install", help="Curate EPUB with verified notes, save local master and copy to SD")
     p.add_argument("epub")
     p.add_argument("--notes", required=True)
     args = parser.parse_args()
@@ -230,10 +229,10 @@ def main():
             login(args)
         elif args.command == "logout":
             Keychain().delete()
-            print("Token locale rimosso.")
+            print("Local token removed.")
         elif args.command == "status":
             session().api("/eapi/user/profile")
-            print("Sessione valida.")
+            print("Session valid.")
         elif args.command == "search":
             search(args)
         elif args.command == "download":
@@ -241,11 +240,11 @@ def main():
         elif args.command == "install":
             install(args)
     except requests.RequestException:
-        parser.exit(1, "Errore: connessione o download interrotto. Riprova.\n")
+        parser.exit(1, "Error: connection or download interrupted. Try again.\n")
     except (RuntimeError, ValueError, KeyError, OSError, zipfile.BadZipFile, ET.ParseError, subprocess.CalledProcessError) as exc:
         # API responses and credentials are never included in diagnostics.
         message = str(exc) if isinstance(exc, (RuntimeError, ValueError)) else type(exc).__name__
-        parser.exit(1, f"Errore: {message}\n")
+        parser.exit(1, f"Error: {message}\n")
 
 
 if __name__ == "__main__":

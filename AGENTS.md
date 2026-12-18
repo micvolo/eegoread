@@ -82,18 +82,18 @@ the notes (order: reading, the book, the author, recommended, chapters).
    `<meta name="eegoread:KEY">`. With `--sd` on a book already on the card it
    also moves the reading position to the new name.
 4. Check cover and language; report fake chapters.
-5. Copy the result into `books/` (master copy of the SD's `BOOKS`, private
-   repo). `./eegoread sd` mounts the card on the Mac over serial (device
+5. Copy the result into `books/` (local master copy of the SD's `BOOKS`,
+   gitignored). `./eegoread sd` mounts the card on the Mac over serial (device
    awake), copy with `cp -X`, then `./eegoread sd eject` strips macOS junk,
    ejects, and the device restarts by itself.
 
 ## Finding books on the Mac
 
-`./eegoread books login` is a local, interactive user step: email and hidden
-password, then only the session token is stored in macOS Keychain under
-`eegoread.books`. Never request credentials in chat or put them in files.
-The unofficial API origin can be changed with `login --url https://DOMAIN`;
-do not send credentials automatically to discovered mirrors.
+`./eegoread books login --url https://DOMAIN` (or `EEGOREAD_BOOKS_URL`) is a
+local, interactive user step: email and hidden password, then only the origin
+and session token are stored in macOS Keychain under `eegoread.books`. Never
+request credentials in chat or put them in files, and never send credentials
+automatically to discovered mirrors.
 
 `./eegoread books search "TITLE AUTHOR" --json` searches EPUBs in Italian,
 then English by default (`--language it` / `--language en` to restrict).

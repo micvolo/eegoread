@@ -1,6 +1,7 @@
 .pio/
 .cache/
 .venv/
+books/
 .env
 .env.*
 build/
